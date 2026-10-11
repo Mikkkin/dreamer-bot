@@ -310,6 +310,25 @@ setup_admin_user() {
   if (( ADMIN_HAS_KEY )); then ok "У $ADMIN_USER есть SSH-ключ"; else warn "У $ADMIN_USER нет SSH-ключа"; fi
 }
 
+# sshd -t and -T refuse to run without the privilege separation directory.
+# Ubuntu 24.04 starts ssh by socket activation, so /run/sshd appears only with
+# the first SSH login — not yet when the setup runs from the hoster's console.
+sshd_rundir() { install -d -m 755 /run/sshd; }
+
+# read_sshd_ports: the ports sshd listens on, into SSH_PORTS. If sshd -T cannot
+# tell, port 22 is assumed (under pipefail a failing sshd -T would stop the
+# setup halfway).
+SSH_PORTS=''
+read_sshd_ports() {
+  [[ -z $SSH_PORTS ]] || return 0
+  sshd_rundir
+  SSH_PORTS=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | sort -u) || SSH_PORTS=''
+  if [[ -z $SSH_PORTS ]]; then
+    warn "sshd -T не сработал — считаю, что SSH на порту 22"
+    SSH_PORTS=22
+  fi
+}
+
 harden_ssh() {
   step "SSH"
   local conf=/etc/ssh/sshd_config.d/00-dreamer-hardening.conf
@@ -318,6 +337,7 @@ harden_ssh() {
     warn "Добавьте ключ и запустите скрипт снова."
     return
   fi
+  sshd_rundir
   grep -qE '^\s*Include\s+/etc/ssh/sshd_config.d/' /etc/ssh/sshd_config \
     || sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' /etc/ssh/sshd_config
   local backup=
@@ -358,25 +378,25 @@ EOF
 
 setup_firewall() {
   step "Firewall (UFW)"
-  local ports port
-  ports=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | sort -u)
-  [[ -n $ports ]] || ports=22
+  local port
+  read_sshd_ports
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
-  for port in $ports; do ufw limit "$port/tcp" comment 'SSH' >/dev/null; done
+  for port in $SSH_PORTS; do ufw limit "$port/tcp" comment 'SSH' >/dev/null; done
   ufw allow 80/tcp comment 'HTTP (Lets Encrypt)' >/dev/null
   ufw allow 443/tcp comment 'HTTPS' >/dev/null
   ufw allow 443/udp comment 'HTTP/3' >/dev/null
   ufw --force enable >/dev/null
   # Docker publishes ports past UFW; compose binds the bot to 127.0.0.1 only
   # and publishes nothing else besides Caddy's 80/443, so that is fine here.
-  ok "Открыты только SSH ($(tr '\n' ' ' <<<"$ports" | sed 's/ $//')), 80 и 443"
+  ok "Открыты только SSH ($(tr '\n' ' ' <<<"$SSH_PORTS" | sed 's/ $//')), 80 и 443"
 }
 
 setup_fail2ban() {
   step "fail2ban"
   local ports
-  ports=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2}' | sort -u | paste -sd, -)
+  read_sshd_ports
+  ports=$(paste -sd, - <<<"$SSH_PORTS")
   cat > /etc/fail2ban/jail.d/dreamer-sshd.local <<EOF
 [sshd]
 enabled  = true

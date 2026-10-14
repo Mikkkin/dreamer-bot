@@ -53,6 +53,8 @@ export function categoryGradient(category: Category | null | undefined): string 
 
 export const RECIPE_BACKDROP: Backdrop = { center: '#FFD9B0', edge: '#EE6A4A' }
 export const RECIPE_GRADIENT = `linear-gradient(135deg, ${RECIPE_BACKDROP.center}, ${RECIPE_BACKDROP.edge})`
+/** «Планы»: golden hour, from a warm morning to the duo's rose. */
+export const PLANS_BACKDROP: Backdrop = { center: '#FFE3A8', edge: '#F2557A' }
 export const UNCATEGORIZED_EMOJI = '💫'
 
 export function categoryEmoji(category: Category | null | undefined): string {

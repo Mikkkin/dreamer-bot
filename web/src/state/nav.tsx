@@ -1,12 +1,13 @@
 import { createContext, use, useEffect, useEffectEvent, useLayoutEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import type { ApiImage } from '../api/types'
+import type { MomentPreset } from '../screens/plans/model'
 import { useTelegram } from '../telegram/hooks'
 import { ScreenContext } from './screen'
 
 // In-memory navigation stack synced with Telegram's BackButton. There is no URL
 // router: the hash belongs to Telegram's launch parameters.
 
-export type Section = 'wishes' | 'recipes'
+export type Section = 'wishes' | 'recipes' | 'plans'
 
 export type Route =
   | { name: 'home'; section: Section }
@@ -20,6 +21,9 @@ export type Route =
   | { name: 'categories' }
   | { name: 'recipe-tags' }
   | { name: 'shopping' }
+  | { name: 'moment'; id: number }
+  /** A new moment can start from a day, a template or a wish it is planned for. */
+  | { name: 'moment-form'; id?: number; preset?: MomentPreset }
 
 interface Entry {
   key: number

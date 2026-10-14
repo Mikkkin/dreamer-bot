@@ -4,16 +4,21 @@ import { shoppingCounts } from '../lib/shopping'
 import { everyone, personSlot, useData, useMe } from '../state/data'
 import { useNav, type Section } from '../state/nav'
 import { SectionTabs } from '../ui/controls'
-import { IconCart, IconChart, IconFolderHeart, IconTag } from '../ui/icons'
+import { IconCalendarSync, IconCart, IconChart, IconFolderHeart, IconTag } from '../ui/icons'
 import { IconButton, RetryBanner, Skeleton } from '../ui/layout'
 import { PairAvatars } from '../ui/media'
+import { AppleCalendarSheet } from './plans/AppleCalendarSheet'
+import { PlansHome } from './plans/PlansHome'
 import { RecipesHome } from './recipes/RecipesHome'
 import { WishesHome } from './wishes/WishesHome'
 
 const SECTIONS: readonly { value: Section; label: string }[] = [
   { value: 'wishes', label: 'Мечты' },
   { value: 'recipes', label: 'Рецепты' },
+  { value: 'plans', label: 'Планы' },
 ]
+
+const HEADINGS: Record<Section, string> = { wishes: 'Наши мечты', recipes: 'Наши рецепты', plans: 'Наши планы' }
 
 export const SECTION_PREF = 'section'
 
@@ -21,6 +26,7 @@ export function Home({ section: initial }: { section: Section }) {
   const [section, setSection] = useState(initial)
   // Only a section the user switches to plays the entrance (not a return from another screen).
   const [entering, setEntering] = useState<Section | null>(null)
+  const [appleOpen, setAppleOpen] = useState(false)
   const nav = useNav()
   const data = useData()
   const me = useMe()
@@ -43,7 +49,7 @@ export function Home({ section: initial }: { section: Section }) {
   return (
     <div className="home" data-section={section}>
       <header className="home__header">
-        <h1 className="visually-hidden">{section === 'wishes' ? 'Наши мечты' : 'Наши рецепты'}</h1>
+        <h1 className="visually-hidden">{HEADINGS[section]}</h1>
         <div className="home__titlebar">
           <div className="couple">
             <PairAvatars people={people} />
@@ -53,11 +59,17 @@ export function Home({ section: initial }: { section: Section }) {
             <IconButton label="Статистика" onClick={() => nav.push({ name: 'stats' })}>
               <IconChart size={20} strokeWidth={2.2} />
             </IconButton>
-            {section === 'wishes' ? (
+            {section === 'wishes' && (
               <IconButton label="Категории" onClick={() => nav.push({ name: 'categories' })}>
                 <IconFolderHeart size={20} />
               </IconButton>
-            ) : (
+            )}
+            {section === 'plans' && (
+              <IconButton label="Календарь Apple" onClick={() => setAppleOpen(true)}>
+                <IconCalendarSync size={20} />
+              </IconButton>
+            )}
+            {section === 'recipes' && (
               <>
                 <IconButton label="Кухни и типы блюд" onClick={() => nav.push({ name: 'recipe-tags' })}>
                   <IconTag size={20} />
@@ -74,13 +86,18 @@ export function Home({ section: initial }: { section: Section }) {
 
       {data.error && <RetryBanner error={data.error} onRetry={() => void data.reload()} />}
 
-      {/* Both sections stay mounted so filters and search survive switching. */}
+      {/* Every section stays mounted so filters and search survive switching. */}
       <div className={sectionClass('wishes')} hidden={section !== 'wishes'} onAnimationEnd={endEnter}>
         <WishesHome active={section === 'wishes'} />
       </div>
       <div className={sectionClass('recipes')} hidden={section !== 'recipes'} onAnimationEnd={endEnter}>
         <RecipesHome active={section === 'recipes'} />
       </div>
+      <div className={sectionClass('plans')} hidden={section !== 'plans'} onAnimationEnd={endEnter}>
+        <PlansHome active={section === 'plans' && !appleOpen} onConnect={() => setAppleOpen(true)} />
+      </div>
+
+      <AppleCalendarSheet open={appleOpen} onClose={() => setAppleOpen(false)} />
     </div>
   )
 }
@@ -100,6 +117,7 @@ export function HomeSkeleton() {
         <div className="section-tabs section-tabs--skeleton">
           <Skeleton width="96px" height="28px" radius="8px" />
           <Skeleton width="120px" height="28px" radius="8px" className="skeleton--dim" />
+          <Skeleton width="84px" height="28px" radius="8px" className="skeleton--dim" />
         </div>
       </header>
       <Skeleton className="hero-card hero-card--skeleton" height="84px" delay={80} />

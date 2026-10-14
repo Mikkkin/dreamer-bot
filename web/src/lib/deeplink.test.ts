@@ -13,6 +13,12 @@ describe('parseDeepLink', () => {
     ['?shopping=1', null, { kind: 'shopping' }],
     ['?shopping=1&recipe=4', null, { kind: 'recipe', id: 4 }],
     ['?shopping=1', 'r_9', { kind: 'shopping' }],
+    ['?moment=5', null, { kind: 'moment', id: 5 }],
+    ['', 'm_31', { kind: 'moment', id: 31 }],
+    ['?plans=1', null, { kind: 'plans' }],
+    ['', 'plans', { kind: 'plans' }],
+    ['?moment=5&plans=1', null, { kind: 'moment', id: 5 }],
+    ['?plans=1', 'm_31', { kind: 'plans' }],
   ] as const)('%p / %p', (search, start, want) => {
     expect(parseDeepLink(search, start)).toEqual(want)
   })
@@ -36,6 +42,11 @@ describe('parseDeepLink', () => {
     ['', 'w_'],
     ['', 'w_1_2'],
     ['', 'shopping'],
+    ['?moment=0', null],
+    ['?moment=1.5', null],
+    ['?plans=yes', null],
+    ['', 'm_'],
+    ['', 'Plans'],
   ])('ignores %p / %p', (search, start) => {
     expect(parseDeepLink(search, start)).toBeNull()
   })

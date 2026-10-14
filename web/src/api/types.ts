@@ -207,6 +207,64 @@ export interface ShoppingItem {
   updated_at: string
 }
 
+export type Repeat = 'none' | 'yearly'
+
+/**
+ * A moment of the shared calendar («Планы»). The day is a civil date (the same
+ * on both phones); the time is the wall clock of `tz`, the zone of whoever
+ * created it. A yearly moment repeats on the same day (29 February → 28th).
+ */
+export interface Moment {
+  id: number
+  title: string
+  /** «Почему»; "" when empty. */
+  why: string
+  /** YYYY-MM-DD of the first occurrence. */
+  date: string
+  /** Last day (inclusive) of an all-day moment that spans several days. */
+  end_date: string | null
+  /** HH:MM, or null for an all-day moment. */
+  time: string | null
+  end_time: string | null
+  tz: string
+  repeat: Repeat
+  /** Minutes before the start (all-day: before 09:00 of the day); null = no reminder. */
+  remind: number | null
+  /** Whom it is for; null = both of us. */
+  for_user: number | null
+  wish_id: number | null
+  author: Person
+  /** A short-lived signed link to this moment as an .ics file (relative to the app). */
+  ics_url: string
+  created_at: string
+  updated_at: string
+}
+
+export interface MomentInput {
+  title: string
+  why: string
+  date: string
+  end_date: string | null
+  time: string | null
+  end_time: string | null
+  tz: string
+  repeat: Repeat
+  remind: number | null
+  for_user: number | null
+  wish_id: number | null
+}
+
+/** The caller's own subscription to the shared calendar (Apple Calendar and others). */
+export interface CalendarFeed {
+  /** /cal/feed/<token>.ics — the secret address calendar apps poll. */
+  feed_path: string
+  /** /cal/connect/<token> — a page with the webcal:// button and instructions. */
+  connect_path: string
+  created_at: string
+  /** When a calendar app last fetched the feed; null until the first time. */
+  last_used_at: string | null
+}
+
 export interface CurrencyInfo {
   code: string
   symbol: string
@@ -229,6 +287,9 @@ export interface Limits {
   saving_note_max: number
   dish_weight_max_g: number
   servings_max: number
+  moment_title_max: number
+  moment_why_max: number
+  moments_max: number
 }
 
 export interface Me {

@@ -1,5 +1,6 @@
 import type { ApiError } from '../api/errors'
-import type { Category, Me, Recipe, RecipeTag, ShoppingItem, Wish } from '../api/types'
+import type { Category, Me, Moment, Recipe, RecipeTag, ShoppingItem, Wish } from '../api/types'
+import { sortMoments } from '../lib/calendar'
 import { sortTags, withoutTag } from '../lib/recipes'
 import { sortShopping, upsertShopping } from '../lib/shopping'
 
@@ -16,6 +17,8 @@ export interface State {
   tags: RecipeTag[]
   /** The shared shopping list: unchecked first, oldest first. */
   shopping: ShoppingItem[]
+  /** The shared calendar («Планы»), in the server's order. */
+  moments: Moment[]
   /** A failed load or refresh that the user can retry from a banner. */
   error: ApiError | null
 }
@@ -27,6 +30,7 @@ export interface Loaded {
   categories: Category[]
   tags: RecipeTag[]
   shopping: ShoppingItem[]
+  moments: Moment[]
 }
 
 export type Action =
@@ -48,6 +52,9 @@ export type Action =
   | { type: 'drop-tag'; id: number }
   | { type: 'put-shopping'; items: ShoppingItem[] }
   | { type: 'drop-shopping'; ids: number[] }
+  | { type: 'moments'; moments: Moment[] }
+  | { type: 'put-moment'; moment: Moment }
+  | { type: 'drop-moment'; id: number }
 
 export const initialState: State = {
   phase: 'loading',
@@ -57,6 +64,7 @@ export const initialState: State = {
   categories: [],
   tags: [],
   shopping: [],
+  moments: [],
   error: null,
 }
 
@@ -83,6 +91,7 @@ export function reducer(state: State, action: Action): State {
         categories: sortCategories(action.categories),
         tags: sortTags(action.tags),
         shopping: sortShopping(action.shopping),
+        moments: sortMoments(action.moments),
         error: null,
       }
     case 'failed':
@@ -100,7 +109,12 @@ export function reducer(state: State, action: Action): State {
     case 'put-wish':
       return { ...state, wishes: upsert(state.wishes, action.wish) }
     case 'drop-wish':
-      return { ...state, wishes: state.wishes.filter((w) => w.id !== action.id) }
+      return {
+        ...state,
+        wishes: state.wishes.filter((w) => w.id !== action.id),
+        // The server unlinks the moments planned for it.
+        moments: state.moments.map((m) => (m.wish_id === action.id ? { ...m, wish_id: null } : m)),
+      }
     case 'put-recipe':
       return { ...state, recipes: upsert(state.recipes, action.recipe) }
     case 'drop-recipe':
@@ -130,5 +144,11 @@ export function reducer(state: State, action: Action): State {
       return { ...state, shopping: upsertShopping(state.shopping, action.items) }
     case 'drop-shopping':
       return { ...state, shopping: state.shopping.filter((it) => !action.ids.includes(it.id)) }
+    case 'moments':
+      return { ...state, moments: sortMoments(action.moments), error: null }
+    case 'put-moment':
+      return { ...state, moments: sortMoments(upsert(state.moments, action.moment)) }
+    case 'drop-moment':
+      return { ...state, moments: state.moments.filter((m) => m.id !== action.id) }
   }
 }

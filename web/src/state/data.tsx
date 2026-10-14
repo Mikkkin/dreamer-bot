@@ -1,14 +1,14 @@
 import { createContext, use, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiClient } from '../api/client'
 import { ApiError } from '../api/errors'
-import type { Category, Me, Person, Recipe, RecipeTag, ShoppingItem, Wish } from '../api/types'
+import type { Category, Me, Moment, Person, Recipe, RecipeTag, ShoppingItem, Wish } from '../api/types'
 import { initialState, reducer, type State } from './store'
 
 // The whole dataset of a couple is small, so it is loaded once and filtered on
 // the client. Mutations update the local copy right away and then refetch.
 
 export type Fatal = 'unauthorized' | 'forbidden'
-export type Collection = 'wishes' | 'recipes' | 'categories' | 'tags' | 'shopping'
+export type Collection = 'wishes' | 'recipes' | 'categories' | 'tags' | 'shopping' | 'moments'
 
 export interface Data extends State {
   api: ApiClient
@@ -29,6 +29,8 @@ export interface Data extends State {
   putShopping(items: ShoppingItem[]): void
   dropShopping(ids: number[]): void
   setShopping(items: ShoppingItem[]): void
+  putMoment(moment: Moment): void
+  dropMoment(id: number): void
 }
 
 const DataContext = createContext<Data | null>(null)
@@ -66,16 +68,17 @@ export function DataProvider({ initData, onFatal, watchActivation, children }: D
   const reload = useCallback(async () => {
     dispatch({ type: 'loading' })
     try {
-      const [me, wishes, recipes, categories, tags, shopping] = await Promise.all([
+      const [me, wishes, recipes, categories, tags, shopping, moments] = await Promise.all([
         api.me(),
         api.wishes(),
         api.recipes(),
         api.categories(),
         api.recipeTags(),
         api.shopping(),
+        api.moments(),
       ])
       loadedAt.current = Date.now()
-      dispatch({ type: 'loaded', me, wishes, recipes, categories, tags, shopping })
+      dispatch({ type: 'loaded', me, wishes, recipes, categories, tags, shopping, moments })
     } catch (err) {
       if (err instanceof ApiError && !err.isAuth) dispatch({ type: 'failed', error: err })
     }
@@ -97,6 +100,8 @@ export function DataProvider({ initData, onFatal, watchActivation, children }: D
                 return dispatch({ type: 'tags', tags: await api.recipeTags() })
               case 'shopping':
                 return dispatch({ type: 'shopping', items: await api.shopping() })
+              case 'moments':
+                return dispatch({ type: 'moments', moments: await api.moments() })
             }
           }),
         )
@@ -166,6 +171,8 @@ export function DataProvider({ initData, onFatal, watchActivation, children }: D
       putShopping: (items) => dispatch({ type: 'put-shopping', items }),
       dropShopping: (ids) => dispatch({ type: 'drop-shopping', ids }),
       setShopping: (items) => dispatch({ type: 'shopping', items }),
+      putMoment: (moment) => dispatch({ type: 'put-moment', moment }),
+      dropMoment: (id) => dispatch({ type: 'drop-moment', id }),
     }),
     [state, api, reload, refresh, refreshWish, refreshRecipe],
   )

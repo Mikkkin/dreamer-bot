@@ -16,6 +16,7 @@ import { StatusStepper } from '../../ui/controls'
 import { IconPencil } from '../../ui/icons'
 import { Cell, IconTile, Section } from '../../ui/layout'
 import { Avatar, Carousel } from '../../ui/media'
+import { WishPlans } from '../plans/WishPlans'
 import { LinkCell } from '../shared/LinkCell'
 import { LoadState } from '../shared/LoadState'
 import { useEntity } from '../shared/useEntity'
@@ -178,6 +179,8 @@ export function WishDetail({ id }: { id: number }) {
           busy={busy}
         />
       )}
+
+      <WishPlans wish={wish} />
 
       <Section header="Путь мечты">
         <StatusStepper value={wish.status} busy={busy} onChange={(s) => void changeStatus(wish, s)} />

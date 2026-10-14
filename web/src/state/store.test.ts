@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { Me, Recipe, RecipeTag, ShoppingItem } from '../api/types'
+import type { Me, Moment, Recipe, RecipeTag, ShoppingItem } from '../api/types'
 import { initialState, reducer, type State } from './store'
 
 const me: Me = {
@@ -45,6 +45,28 @@ function item(id: number, patch: Partial<ShoppingItem> = {}): ShoppingItem {
   }
 }
 
+function moment(id: number, patch: Partial<Moment> = {}): Moment {
+  return {
+    id,
+    title: `m${id}`,
+    why: '',
+    date: '2026-10-18',
+    end_date: null,
+    time: null,
+    end_time: null,
+    tz: 'Europe/Amsterdam',
+    repeat: 'none',
+    remind: null,
+    for_user: null,
+    wish_id: null,
+    author: me.user,
+    ics_url: `/cal/moment/${id}.ics?exp=1&sig=x`,
+    created_at: '2026-10-01T10:00:00Z',
+    updated_at: '2026-10-01T10:00:00Z',
+    ...patch,
+  }
+}
+
 const tag = (id: number, kind: RecipeTag['kind'], position: number): RecipeTag => ({ id, kind, name: `t${id}`, emoji: '🍝', position })
 
 function loaded(patch: Partial<State> = {}): State {
@@ -56,6 +78,7 @@ function loaded(patch: Partial<State> = {}): State {
     categories: [],
     tags: [tag(9, 'course', 0), tag(3, 'cuisine', 0), tag(11, 'course', 1)],
     shopping: [item(2, { checked: true }), item(1), item(3, { recipe_id: 1 })],
+    moments: [moment(1, { date: '2026-10-20' }), moment(2, { time: '19:00' }), moment(3)],
   })
   return { ...s, ...patch }
 }
@@ -113,4 +136,26 @@ test('put-tag keeps tags ordered', () => {
 test('the shopping list is a plain checklist: no store state is kept', () => {
   expect('stores' in initialState).toBe(false)
   expect('stores' in loaded()).toBe(false)
+})
+
+describe('moments', () => {
+  test('loaded keeps the server order: day, all-day first, time, id', () => {
+    expect(loaded().moments.map((m) => m.id)).toEqual([3, 2, 1])
+  })
+
+  test('put-moment inserts in order and replaces in place', () => {
+    const s = reducer(loaded(), { type: 'put-moment', moment: moment(4, { date: '2026-10-01' }) })
+    expect(s.moments.map((m) => m.id)).toEqual([4, 3, 2, 1])
+    const moved = reducer(s, { type: 'put-moment', moment: moment(4, { date: '2026-12-31' }) })
+    expect(moved.moments.map((m) => m.id)).toEqual([3, 2, 1, 4])
+  })
+
+  test('drop-moment', () => {
+    expect(reducer(loaded(), { type: 'drop-moment', id: 2 }).moments.map((m) => m.id)).toEqual([3, 1])
+  })
+
+  test('drop-wish unlinks the moments planned for it', () => {
+    const s = reducer(loaded(), { type: 'put-moment', moment: moment(5, { wish_id: 7 }) })
+    expect(reducer(s, { type: 'drop-wish', id: 7 }).moments.find((m) => m.id === 5)?.wish_id).toBeNull()
+  })
 })

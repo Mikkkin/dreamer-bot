@@ -1,9 +1,11 @@
 import { useCallback, useLayoutEffect, useState, type ReactNode } from 'react'
-import { parseDeepLink } from './lib/deeplink'
+import { parseDeepLink, type DeepLink } from './lib/deeplink'
 import { readPref } from './lib/prefs'
 import { Categories } from './screens/categories/Categories'
 import { TelegramFatal, FatalScreen } from './screens/Fatal'
 import { Home, HomeSkeleton, SECTION_PREF } from './screens/Home'
+import { MomentDetail } from './screens/plans/MomentDetail'
+import { MomentForm } from './screens/plans/MomentForm'
 import { RecipeDetail } from './screens/recipes/RecipeDetail'
 import { RecipeForm } from './screens/recipes/RecipeForm'
 import { RecipeTags } from './screens/recipes/RecipeTags'
@@ -73,7 +75,7 @@ function Shell() {
 /** The home of the right section, plus the deep-linked screen on top so Back returns home. */
 function bootRoutes(startParam: string | undefined): Route[] {
   const link = parseDeepLink(window.location.search, startParam)
-  const section: Section = link ? (link.kind === 'wish' ? 'wishes' : 'recipes') : readPref(SECTION_PREF) === 'recipes' ? 'recipes' : 'wishes'
+  const section: Section = link ? LINK_SECTION[link.kind] : savedSection()
   const home: Route = { name: 'home', section }
   if (!link) return [home]
   switch (link.kind) {
@@ -81,9 +83,26 @@ function bootRoutes(startParam: string | undefined): Route[] {
       return [home, { name: 'wish', id: link.id }]
     case 'recipe':
       return [home, { name: 'recipe', id: link.id }]
+    case 'moment':
+      return [home, { name: 'moment', id: link.id }]
     case 'shopping':
       return [home, { name: 'shopping' }]
+    case 'plans':
+      return [home]
   }
+}
+
+const LINK_SECTION: Record<DeepLink['kind'], Section> = {
+  wish: 'wishes',
+  recipe: 'recipes',
+  shopping: 'recipes',
+  moment: 'plans',
+  plans: 'plans',
+}
+
+function savedSection(): Section {
+  const saved = readPref(SECTION_PREF)
+  return saved === 'recipes' || saved === 'plans' ? saved : 'wishes'
 }
 
 function renderRoute(route: Route): ReactNode {
@@ -108,6 +127,10 @@ function renderRoute(route: Route): ReactNode {
       return <RecipeTags />
     case 'shopping':
       return <ShoppingList />
+    case 'moment':
+      return <MomentDetail id={route.id} />
+    case 'moment-form':
+      return <MomentForm id={route.id} preset={route.preset} />
   }
 }
 

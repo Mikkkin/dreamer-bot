@@ -293,7 +293,7 @@ label.cell:active {
 
 .section-tabs {
   display: flex;
-  gap: var(--s5);
+  gap: clamp(14px, 5vw, var(--s5));
 }
 
 .section-tab {
@@ -301,6 +301,8 @@ label.cell:active {
   min-height: 44px;
   padding: 2px 0 10px;
   font: var(--t-title1);
+  /* Three sections fit a 320 px phone in one row. */
+  font-size: clamp(23px, 7.4vw, 28px);
   letter-spacing: var(--ls-tight);
   color: var(--c-hint);
   transition: color var(--d2) var(--effects);

@@ -18,6 +18,11 @@
   --glow-2: var(--c-rose);
 }
 
+.home[data-section='plans'] {
+  --glow-1: var(--c-gold);
+  --glow-2: var(--c-accent);
+}
+
 /* Static gradients (no blur filter), repainted only on a section switch. The
    top stays page-coloured so there is no seam with Telegram's own header. */
 .home::before {
@@ -2640,4 +2645,799 @@ li + li > .pick-row::before {
   padding: var(--s3) calc(var(--gutter) + var(--s4)) var(--s2);
   font: var(--t-footnote);
   color: var(--c-hint);
+}
+
+/* ---------- Plans: the calendar strip ---------- */
+
+.cal {
+  position: relative;
+  margin: var(--s3) var(--gutter) 0;
+  padding: 8px 6px 4px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  border: var(--border-card);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+  isolation: isolate;
+}
+
+/* Golden-hour corner light, like the wishes hero. */
+.cal::before {
+  content: '';
+  position: absolute;
+  top: -70%;
+  right: -20%;
+  z-index: -1;
+  width: 70%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c-gold) 16%, transparent), transparent 65%);
+  pointer-events: none;
+}
+
+.cal__bar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 0 0 2px 10px;
+}
+
+.cal__title {
+  flex: 1;
+  min-width: 0;
+  font: var(--t-headline);
+  letter-spacing: var(--ls-tight);
+}
+
+.cal__today {
+  position: relative;
+  height: 30px;
+  margin-right: 2px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent-soft);
+  color: var(--c-accent-text);
+  font: 600 13px/18px var(--font);
+  animation: pop var(--d3) var(--spring-fast) both;
+}
+
+.cal__today::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+.cal__nav {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border-radius: var(--r-sm);
+  color: var(--c-accent-text);
+  transition: background-color var(--d1) var(--effects);
+}
+
+.cal__nav:active {
+  background: var(--c-fill);
+}
+
+.cal__toggle svg {
+  transition: transform var(--d3) var(--spring);
+}
+
+.cal[data-expanded='true'] .cal__toggle svg {
+  transform: rotate(180deg);
+}
+
+.cal__weekdays,
+.cal__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal__weekday {
+  padding: 2px 0;
+  font: var(--t-caption);
+  letter-spacing: 0.02em;
+  color: var(--c-hint);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.cal__grid {
+  animation: fade-in var(--d2) var(--effects);
+}
+
+.cal__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 50px;
+  padding: 3px 0 6px;
+  border-radius: var(--r-sm);
+}
+
+.cal__num {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font: 600 17px/1 var(--font);
+  color: var(--c-text);
+  transition:
+    background-color var(--d2) var(--effects),
+    color var(--d2) var(--effects),
+    transform var(--d3) var(--spring-fast);
+}
+
+.cal__day:active .cal__num {
+  transform: scale(0.88);
+  transition-duration: 90ms;
+}
+
+.cal__day[data-past] .cal__num {
+  color: var(--c-hint-strong);
+  font-weight: 500;
+}
+
+.cal__day[data-outside] .cal__num {
+  color: var(--c-hint);
+  opacity: 0.55;
+}
+
+.cal__day[data-today] .cal__num {
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+  color: var(--c-accent-text);
+  font-weight: 700;
+}
+
+/* The chosen day wears the couple's gradient (the deep pair: white text stays readable). */
+.cal__day[aria-pressed='true'] .cal__num {
+  background: var(--grad-duo-deep);
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--c-rose-deep) 70%, transparent);
+  color: #fff;
+  opacity: 1;
+  animation: pop var(--d3) var(--spring-fast);
+}
+
+.cal__dots {
+  display: flex;
+  gap: 3px;
+  height: 5px;
+}
+
+.cal__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--duo-a), var(--duo-b));
+  animation: pop var(--d3) var(--spring-fast) both;
+  animation-delay: calc(var(--i) * 40ms);
+}
+
+.cal__dot[data-tint='a'] {
+  background: var(--avatar-a);
+}
+
+.cal__dot[data-tint='b'] {
+  background: var(--avatar-b);
+}
+
+/* ---------- Plans: the agenda ---------- */
+
+.plans {
+  padding-bottom: var(--s6);
+}
+
+.plans__group--today > .section__header {
+  color: var(--c-accent-text);
+  font-weight: 600;
+}
+
+.plans__list {
+  animation: rise-in var(--d3) var(--effects) both;
+}
+
+.moment-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 10px 12px 20px;
+  text-align: left;
+  background: var(--c-surface);
+  transition: background-color var(--d1) var(--effects);
+}
+
+.moment-row:active {
+  background: color-mix(in srgb, var(--c-surface) 92%, var(--c-text));
+}
+
+.moment-row + .moment-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(20px + 50px + var(--s3));
+  border-top: 0.5px solid var(--c-separator);
+}
+
+/* Whom it is for: person A, person B, or both of us (the duo gradient). */
+.moment-row__rail {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 8px;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--duo-a), var(--duo-b));
+}
+
+.moment-row[data-tint='a'] .moment-row__rail {
+  background: var(--avatar-a);
+}
+
+.moment-row[data-tint='b'] .moment-row__rail {
+  background: var(--avatar-b);
+}
+
+.moment-row__when {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  width: 50px;
+  padding-top: 1px;
+}
+
+.moment-row__time {
+  font: 600 15px/20px var(--font);
+  color: var(--c-text);
+}
+
+.moment-row__until {
+  font: var(--t-footnote);
+  color: var(--c-hint);
+}
+
+.moment-row__allday {
+  font: 600 12px/15px var(--font);
+  color: var(--c-hint);
+}
+
+.moment-row__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.moment-row__title {
+  font: var(--t-headline);
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+
+.moment-row__why {
+  display: -webkit-box;
+  overflow: hidden;
+  font: 400 15px/20px var(--font);
+  color: var(--c-subtitle);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.moment-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font: var(--t-footnote);
+  color: var(--c-hint);
+  --av-ring: var(--c-surface);
+}
+
+.moment-row__who,
+.moment-row__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.moment-row__who {
+  gap: 6px;
+  color: var(--c-hint-strong);
+}
+
+.moment-row__wish > span {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moment-row__chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  margin-right: -2px;
+  color: var(--c-hint);
+  opacity: 0.55;
+}
+
+.plans__group--past .moment-row__title,
+.plans__group--past .moment-row__time {
+  color: var(--c-hint-strong);
+}
+
+/* A chosen day */
+.plans__day {
+  margin: var(--section-gap) var(--gutter) 0;
+  animation: rise-in var(--d2) var(--effects);
+}
+
+.plans__day-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: 0 0 7px var(--s4);
+}
+
+.plans__day-title {
+  min-width: 0;
+  font: 600 13px/18px var(--font);
+  letter-spacing: 0.03em;
+  color: var(--c-section-header);
+  text-transform: uppercase;
+}
+
+.plans__close {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--c-fill);
+  color: var(--c-text);
+  font: 600 13px/18px var(--font);
+  transition: transform var(--d3) var(--spring-fast);
+}
+
+.plans__close::after {
+  content: '';
+  position: absolute;
+  inset: -7px -4px;
+}
+
+.plans__close:active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
+}
+
+.plans__free {
+  padding: 18px var(--s4);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  font: var(--t-callout);
+  color: var(--c-hint-strong);
+  text-align: center;
+}
+
+.plans__free--top {
+  margin: var(--section-gap) var(--gutter) 0;
+}
+
+.plans__add {
+  margin-top: var(--s3);
+}
+
+.plans__past {
+  display: flex;
+  flex-direction: column;
+}
+
+.plans__past-toggle {
+  align-self: center;
+  min-height: 44px;
+  margin-top: var(--s4);
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  color: var(--c-accent-text);
+  font: var(--t-subhead);
+  transition:
+    background-color var(--d2) var(--effects),
+    transform var(--d3) var(--spring-fast);
+}
+
+.plans__past-toggle:active {
+  background: var(--c-accent-soft);
+  transform: scale(0.96);
+  transition-duration: 90ms;
+}
+
+.plans__past > .section {
+  margin-top: var(--s2);
+  animation: rise-in var(--d2) var(--effects);
+}
+
+.plans__connect {
+  margin-top: var(--s8);
+}
+
+.plans__templates {
+  margin-top: var(--s3);
+}
+
+.plans__templates .chips {
+  justify-content: center;
+}
+
+/* ---------- Plans: a moment ---------- */
+
+.moment-hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  padding: var(--s5) var(--gutter) 0;
+}
+
+.moment-hero__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.moment-hero__text .detail__title {
+  text-wrap: balance;
+}
+
+.moment-hero__sticker {
+  position: absolute;
+  top: calc(var(--s5) - 12px);
+  left: calc(var(--gutter) + 56px);
+  z-index: 1;
+  animation: pop var(--d4) var(--spring-fast) 120ms both;
+}
+
+/* A page-a-day calendar: the month on a band in the colour of whom it is for. */
+.date-tile {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border: var(--border-card);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.date-tile__month {
+  align-self: stretch;
+  padding: 3px 0;
+  background: var(--grad-duo-deep);
+  color: #fff;
+  font: 700 12px/16px var(--font);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.date-tile[data-tint='a'] .date-tile__month {
+  background: var(--avatar-a);
+}
+
+.date-tile[data-tint='b'] .date-tile__month {
+  background: var(--avatar-b);
+}
+
+.date-tile__day {
+  font: 800 34px/40px var(--font);
+  letter-spacing: -0.02em;
+}
+
+.date-tile__weekday {
+  font: var(--t-caption);
+  color: var(--c-hint);
+  text-transform: uppercase;
+}
+
+.date-tile--hero {
+  width: 76px;
+  padding-bottom: 8px;
+  animation: pop var(--d4) var(--spring-fast) both;
+}
+
+.date-tile--small {
+  width: 40px;
+  padding-bottom: 2px;
+  border-radius: 10px;
+  box-shadow: none;
+  background: var(--c-fill);
+}
+
+.date-tile--small .date-tile__month {
+  padding: 1px 0;
+  font-size: 9px;
+  line-height: 12px;
+}
+
+.date-tile--small .date-tile__day {
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.date-tile--small .date-tile__weekday {
+  display: none;
+}
+
+.cell + .cell:has(> .cell__before .date-tile--small)::before {
+  left: calc(var(--s4) + 40px + var(--s3));
+}
+
+/* «Почему» reads warmer than a plain note. */
+.moment-why .section__body {
+  background: color-mix(in srgb, var(--c-rose) 7%, var(--c-surface));
+}
+
+/* ---------- Plans: the moment form ---------- */
+
+.when {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.when__row,
+.when__times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.when__times {
+  flex-wrap: nowrap;
+  padding: 0 var(--s4) var(--s3);
+}
+
+.when__dash {
+  color: var(--c-hint);
+}
+
+.when__clear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -6px;
+  border-radius: 50%;
+  color: var(--c-hint);
+}
+
+.when__clear:active {
+  background: var(--c-fill);
+}
+
+/* A native date/time input under a pill with the formatted value. */
+.dt-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 26%, transparent);
+  color: var(--c-accent-text);
+  transition:
+    box-shadow var(--d2) var(--effects),
+    transform var(--d3) var(--spring-fast);
+}
+
+.dt-pill:active {
+  transform: scale(0.97);
+  transition-duration: 90ms;
+}
+
+.dt-pill:focus-within {
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+}
+
+.dt-pill--empty {
+  background: var(--c-fill);
+  box-shadow: none;
+  color: var(--c-hint);
+}
+
+.dt-pill--invalid {
+  box-shadow: inset 0 0 0 2px var(--c-destructive);
+}
+
+.dt-pill__icon {
+  display: grid;
+  flex: none;
+}
+
+.dt-pill__text {
+  font: 600 16px/20px var(--font);
+  white-space: nowrap;
+}
+
+/* Transparent, but the real target of every tap (and 17 px: no iOS focus zoom). */
+.dt-pill__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 17px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.who-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -6px;
+  --av-ring: var(--c-fill);
+}
+
+.chip--selected .who-chip {
+  --av-ring: var(--c-accent-tint);
+}
+
+.linked-wish {
+  position: relative;
+}
+
+.linked-wish > .cell {
+  padding-right: 56px;
+}
+
+.linked-wish__clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--c-hint);
+  transform: translateY(-50%);
+}
+
+.linked-wish__clear:active {
+  background: var(--c-fill);
+}
+
+.form-footer-error {
+  color: var(--c-destructive);
+}
+
+.pick-check {
+  color: var(--c-accent-text);
+}
+
+/* ---------- Plans: Apple Calendar ---------- */
+
+.feed {
+  padding-top: var(--s2);
+}
+
+.feed__hero {
+  display: grid;
+  place-items: center;
+  margin-top: var(--s2);
+}
+
+.feed__lead {
+  max-width: 340px;
+  margin: var(--s3) auto 0;
+  padding: 0 var(--gutter);
+  font: var(--t-callout);
+  color: var(--c-hint-strong);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.feed__loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: var(--section-gap) var(--gutter) 0;
+}
+
+.feed__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: var(--s3) var(--gutter) 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--c-amber) 16%, transparent);
+  color: var(--c-text);
+  font: var(--t-footnote);
+}
+
+.feed__warn > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--c-amber);
+}
+
+.feed__url {
+  display: block;
+  width: 100%;
+  padding: 12px var(--s4);
+  border: 0;
+  border-radius: var(--r-md);
+  outline: none;
+  background: var(--c-surface);
+  color: var(--c-hint-strong);
+  font: 400 16px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+}
+
+.feed__url:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+}
+
+.feed__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px var(--s4) 14px 36px;
+  font: var(--t-callout);
+}
+
+.feed__steps li::marker {
+  color: var(--c-accent-text);
+  font-weight: 700;
+}
+
+.feed__steps b {
+  font-weight: 600;
+}
+
+/* Low-end Android: no pops on every dot and tile. */
+:root[data-perf='low'] .cal__dot,
+:root[data-perf='low'] .cal__grid,
+:root[data-perf='low'] .plans__list,
+:root[data-perf='low'] .date-tile--hero,
+:root[data-perf='low'] .moment-hero__sticker {
+  animation: none;
+}
+
+.moment-row__avatars,
+.who-chip > span[aria-hidden] {
+  display: inline-flex;
 }

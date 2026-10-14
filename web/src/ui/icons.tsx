@@ -287,3 +287,97 @@ export const IconPaste = make(
     <path d="m17 10 4 4-4 4" />
   </>,
 )
+
+export const IconChevronLeft = make(<path d="m15 18-6-6 6-6" />)
+
+export const IconCalendar = make(
+  <>
+    <path d="M8 2v4" />
+    <path d="M16 2v4" />
+    <rect width="18" height="18" x="3" y="4" rx="2" />
+    <path d="M3 10h18" />
+  </>,
+)
+
+export const IconCalendarPlus = make(
+  <>
+    <path d="M16 19h6" />
+    <path d="M16 2v4" />
+    <path d="M19 16v6" />
+    <path d="M21 12.598V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.5" />
+    <path d="M3 10h18" />
+    <path d="M8 2v4" />
+  </>,
+)
+
+export const IconCalendarRange = make(
+  <>
+    <rect width="18" height="18" x="3" y="4" rx="2" />
+    <path d="M16 2v4" />
+    <path d="M3 10h18" />
+    <path d="M8 2v4" />
+    <path d="M17 14h-6" />
+    <path d="M13 18H7" />
+    <path d="M7 14h.01" />
+    <path d="M17 18h.01" />
+  </>,
+)
+
+export const IconCalendarSync = make(
+  <>
+    <path d="M11 10v4h4" />
+    <path d="m11 14 1.535-1.605a5 5 0 0 1 8 1.5" />
+    <path d="M16 2v4" />
+    <path d="m21 18-1.535 1.605a5 5 0 0 1-8-1.5" />
+    <path d="M21 22v-4h-4" />
+    <path d="M21 8.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4.3" />
+    <path d="M3 10h4" />
+    <path d="M8 2v4" />
+  </>,
+)
+
+export const IconClock = make(
+  <>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+  </>,
+)
+
+export const IconBell = make(
+  <>
+    <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+    <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+  </>,
+)
+
+export const IconRepeat = make(
+  <>
+    <path d="m17 2 4 4-4 4" />
+    <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+    <path d="m7 22-4-4 4-4" />
+    <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+  </>,
+)
+
+export const IconCopy = make(
+  <>
+    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </>,
+)
+
+export const IconUsers = make(
+  <>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </>,
+)
+
+export const IconRotate = make(
+  <>
+    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+    <path d="M3 3v5h5" />
+  </>,
+)

@@ -1,12 +1,15 @@
 import { ApiError, networkError, parseErrorEnvelope, parseJsonBody } from './errors'
 import type {
   ApiImage,
+  CalendarFeed,
   Category,
   CategoryInput,
   Cook,
   ImageOwner,
   ImportInput,
   Me,
+  Moment,
+  MomentInput,
   RatingInput,
   Recipe,
   RecipeImport,
@@ -203,6 +206,46 @@ export class ApiClient {
 
   async clearCheckedShopping(): Promise<number> {
     return (await this.#json<{ removed: number }>('POST', '/api/shopping/clear-checked')).removed
+  }
+
+  async moments(): Promise<Moment[]> {
+    return (await this.#json<{ moments: Moment[] }>('GET', '/api/moments')).moments
+  }
+
+  moment(id: number): Promise<Moment> {
+    return this.#json('GET', `/api/moments/${seg(id)}`)
+  }
+
+  createMoment(input: MomentInput): Promise<Moment> {
+    return this.#json('POST', '/api/moments', input)
+  }
+
+  /** null clears end_date, time (the moment becomes all-day), end_time, remind, for_user and wish_id. */
+  updateMoment(id: number, patch: Partial<MomentInput>): Promise<Moment> {
+    return this.#json('PATCH', `/api/moments/${seg(id)}`, patch)
+  }
+
+  deleteMoment(id: number): Promise<void> {
+    return this.#json('DELETE', `/api/moments/${seg(id)}`)
+  }
+
+  /** The caller's calendar subscription, or null when it is off. */
+  async calendarFeed(): Promise<CalendarFeed | null> {
+    return (await this.#json<{ feed: CalendarFeed | null }>('GET', '/api/calendar/feed')).feed
+  }
+
+  /** Turns the subscription on; returns the existing address when it already is. */
+  async enableCalendarFeed(): Promise<CalendarFeed> {
+    return (await this.#json<{ feed: CalendarFeed }>('POST', '/api/calendar/feed')).feed
+  }
+
+  /** A new secret address; the old one stops working at once. */
+  async resetCalendarFeed(): Promise<CalendarFeed> {
+    return (await this.#json<{ feed: CalendarFeed }>('POST', '/api/calendar/feed/reset')).feed
+  }
+
+  disableCalendarFeed(): Promise<void> {
+    return this.#json('DELETE', '/api/calendar/feed')
   }
 
   stats(): Promise<Stats> {

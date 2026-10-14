@@ -202,3 +202,62 @@ describe('import', () => {
     expect(err.field).toBe('url')
   })
 })
+
+describe('shared calendar', () => {
+  test('moments CRUD', async () => {
+    reply.body = { moments: [{ id: 3 }] }
+    expect(await api.moments()).toEqual([{ id: 3 }] as never)
+    expect(last()).toMatchObject({ method: 'GET', url: '/api/moments' })
+
+    reply = { status: 201, body: { id: 4 } }
+    const input = {
+      title: 'Ужин',
+      why: 'Юбилей',
+      date: '2026-10-18',
+      end_date: null,
+      time: '19:00',
+      end_time: null,
+      tz: 'Europe/Amsterdam',
+      repeat: 'none' as const,
+      remind: 1440,
+      for_user: null,
+      wish_id: null,
+    }
+    await api.createMoment(input)
+    expect(last()).toMatchObject({ method: 'POST', url: '/api/moments', body: input })
+
+    reply = { status: 200, body: { id: 4 } }
+    await api.updateMoment(4, { time: null, remind: null })
+    expect(last()).toMatchObject({ method: 'PATCH', url: '/api/moments/4', body: { time: null, remind: null } })
+
+    await api.moment(4)
+    expect(last()).toMatchObject({ method: 'GET', url: '/api/moments/4' })
+
+    reply = { status: 204, body: undefined }
+    await api.deleteMoment(4)
+    expect(last()).toMatchObject({ method: 'DELETE', url: '/api/moments/4' })
+  })
+
+  test('calendar feed lifecycle unwraps the envelope', async () => {
+    reply.body = { feed: null }
+    expect(await api.calendarFeed()).toBeNull()
+    expect(last()).toMatchObject({ method: 'GET', url: '/api/calendar/feed' })
+
+    const feed = { feed_path: '/cal/feed/t.ics', connect_path: '/cal/connect/t', created_at: 'x', last_used_at: null }
+    reply.body = { feed }
+    expect(await api.enableCalendarFeed()).toEqual(feed)
+    expect(last()).toMatchObject({ method: 'POST', url: '/api/calendar/feed' })
+
+    expect(await api.resetCalendarFeed()).toEqual(feed)
+    expect(last()).toMatchObject({ method: 'POST', url: '/api/calendar/feed/reset' })
+
+    reply = { status: 204, body: undefined }
+    await api.disableCalendarFeed()
+    expect(last()).toMatchObject({ method: 'DELETE', url: '/api/calendar/feed' })
+  })
+
+  test('a moment id is validated before the request', () => {
+    expect(() => api.moment(0)).toThrow(ApiError)
+    expect(calls).toHaveLength(0)
+  })
+})

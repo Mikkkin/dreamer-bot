@@ -20,6 +20,9 @@ func (noopNotifier) RecipeUpdated(context.Context, Recipients, domain.Recipe)   
 func (noopNotifier) RecipeCooked(context.Context, Recipients, domain.Recipe, domain.Cook) {}
 func (noopNotifier) RecipeRated(context.Context, Recipients, domain.Recipe, domain.Cook, domain.Rating) {
 }
+func (noopNotifier) MomentCreated(context.Context, Recipients, domain.Moment)     {}
+func (noopNotifier) MomentRescheduled(context.Context, Recipients, domain.Moment) {}
+func (noopNotifier) MomentDeleted(context.Context, Recipients, domain.Moment)     {}
 
 // notify resolves the recipients of an event caused by actor and hands them
 // to send. Notifications are best effort: every failure is logged and never

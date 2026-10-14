@@ -35,6 +35,8 @@ type fakeDB struct {
 	cooks    map[domain.RecipeID][]domain.Cook // newest first
 	tags     map[domain.RecipeTagID]domain.RecipeTag
 	shopping map[domain.ShoppingItemID]domain.ShoppingItem
+	moments  map[domain.MomentID]domain.Moment
+	feeds    map[domain.UserID]domain.CalendarFeed
 	// calls records what the adapter passed to the new use cases.
 	calls fakeCalls
 	// importFn answers Recipes.Import (import_test.go).
@@ -64,6 +66,8 @@ func newFakeDB(now time.Time, maxImage int64, whitelist ...domain.UserID) *fakeD
 		cooks:      map[domain.RecipeID][]domain.Cook{},
 		tags:       map[domain.RecipeTagID]domain.RecipeTag{},
 		shopping:   map[domain.ShoppingItemID]domain.ShoppingItem{},
+		moments:    map[domain.MomentID]domain.Moment{},
+		feeds:      map[domain.UserID]domain.CalendarFeed{},
 	}
 }
 
@@ -73,6 +77,8 @@ func (db *fakeDB) services() *service.Services {
 		Recipes:    fakeRecipes{db},
 		RecipeTags: fakeRecipeTags{db},
 		Shopping:   fakeShopping{db},
+		Moments:    fakeMoments{db},
+		Feeds:      fakeFeeds{db},
 		Categories: fakeCategories{db},
 		Images:     fakeImages{db},
 		Stats:      fakeStats{db},

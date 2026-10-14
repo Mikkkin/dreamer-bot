@@ -18,12 +18,15 @@ import (
 	"github.com/Mikkkin/dreamer-bot/internal/service"
 )
 
-// Options configures the handler. Services, Validator and Signer are required.
+// Options configures the handler. Services, Validator, Signer and Calendar
+// are required.
 type Options struct {
 	Services  *service.Services
 	Validator *auth.InitDataValidator
 	Whitelist auth.Whitelist
 	Signer    *auth.MediaSigner
+	// Calendar signs the public addresses of the shared calendar (/cal/).
+	Calendar *auth.CalendarSigner
 	// Static is the compiled Mini App (webapp.FS()). Without an index.html a
 	// small "not built" page is served at /.
 	Static          fs.FS
@@ -55,6 +58,11 @@ type tuning struct {
 	externalRate rateLimit
 	// importDeadline bounds one recipe import.
 	importDeadline time.Duration
+	// calRate is one bucket shared by the /cal/ requests that found nothing
+	// (guessed addresses); feedRate is per feed owner, so guessing can
+	// never lock the couple out of their own calendar.
+	calRate  rateLimit
+	feedRate rateLimit
 }
 
 func defaultTuning() tuning {
@@ -73,6 +81,12 @@ func defaultTuning() tuning {
 		// Reading a post takes seconds; the video path (download, upload
 		// to the model, waiting for it) may need up to ~90 s.
 		importDeadline: 120 * time.Second,
+		// Calendar apps poll a feed every few minutes at most; a couple of
+		// people with a phone and a laptop each stay far below this.
+		calRate: rateLimit{every: 2, burst: 30},
+		// One refresh every 10 s per person, after a burst for the first
+		// subscription (Apple fetches the feed more than once).
+		feedRate: rateLimit{every: 0.1, burst: 20},
 	}
 }
 
@@ -101,6 +115,12 @@ type server struct {
 
 	externalLimit  *limiter
 	importDeadline time.Duration
+
+	calendar *auth.CalendarSigner
+	// calLimit has a single bucket (key 0) for every /cal/ miss; feedLimit
+	// is keyed by the feed's owner.
+	calLimit  *limiter
+	feedLimit *limiter
 }
 
 func newServer(o Options, t tuning) *server {
@@ -111,6 +131,8 @@ func newServer(o Options, t tuning) *server {
 		panic("httpapi: Options.Validator is required")
 	case o.Signer == nil:
 		panic("httpapi: Options.Signer is required")
+	case o.Calendar == nil:
+		panic("httpapi: Options.Calendar is required")
 	}
 	s := &server{
 		svc:         o.Services,
@@ -129,6 +151,10 @@ func newServer(o Options, t tuning) *server {
 
 		externalLimit:  newLimiter(t.externalRate, t.limiterIdle, t.now),
 		importDeadline: t.importDeadline,
+
+		calendar:  o.Calendar,
+		calLimit:  newLimiter(t.calRate, t.limiterIdle, t.now),
+		feedLimit: newLimiter(t.feedRate, t.limiterIdle, t.now),
 	}
 	if s.currency == "" {
 		s.currency = domain.Currencies[0]
@@ -165,6 +191,14 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/api/", notFound)
 	mux.HandleFunc("GET /media/{id}/{variant}", s.media)
 	mux.HandleFunc("/media/", notFound)
+	// The calendar addresses are capabilities for apps that cannot send
+	// initData; like /media they live outside the /api pipeline.
+	// A request that finds nothing pays the shared miss bucket; one that
+	// finds a feed pays its owner's, so guessing never locks the couple out.
+	mux.HandleFunc("GET /cal/feed/{file}", s.calendarFeed)
+	mux.HandleFunc("GET /cal/connect/{token}", s.calendarConnect)
+	mux.HandleFunc("GET /cal/moment/{file}", s.momentICS)
+	mux.HandleFunc("/cal/", func(w http.ResponseWriter, _ *http.Request) { s.calMiss(w) })
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.Handle("/", s.static)
 
@@ -247,5 +281,15 @@ func (s *server) apiRoutes() []apiRoute {
 		{pattern: "PATCH /api/shopping/{id}", handler: s.patchShopping},
 		{pattern: "DELETE /api/shopping/{id}", handler: s.deleteShopping},
 		{pattern: "POST /api/shopping/clear-checked", handler: s.clearChecked},
+
+		{pattern: "GET /api/moments", handler: s.listMoments},
+		{pattern: "POST /api/moments", handler: s.createMoment},
+		{pattern: "GET /api/moments/{id}", handler: s.getMoment},
+		{pattern: "PATCH /api/moments/{id}", handler: s.patchMoment},
+		{pattern: "DELETE /api/moments/{id}", handler: s.deleteMoment},
+		{pattern: "GET /api/calendar/feed", handler: s.getFeed},
+		{pattern: "POST /api/calendar/feed", handler: s.enableFeed},
+		{pattern: "DELETE /api/calendar/feed", handler: s.disableFeed},
+		{pattern: "POST /api/calendar/feed/reset", handler: s.resetFeed},
 	}
 }

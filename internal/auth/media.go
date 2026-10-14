@@ -52,12 +52,8 @@ func (s *MediaSigner) Verify(id domain.ImageID, variant, exp, sig string) bool {
 	if id <= 0 || variant == "" {
 		return false
 	}
-	expUnix, err := strconv.ParseInt(exp, 10, 64)
-	if err != nil || expUnix <= 0 || strconv.FormatInt(expUnix, 10) != exp {
-		return false
-	}
-	got, err := hex.DecodeString(sig)
-	if err != nil || len(got) != sha256.Size {
+	expUnix, got, ok := parseSigned(exp, sig)
+	if !ok {
 		return false
 	}
 	if !hmac.Equal(s.mac(int64(id), variant, expUnix), got) {
@@ -66,13 +62,30 @@ func (s *MediaSigner) Verify(id domain.ImageID, variant, exp, sig string) bool {
 	return s.now().Unix() <= expUnix
 }
 
-func (s *MediaSigner) expiry() int64 {
-	t := s.now().Add(mediaURLTTL)
+func (s *MediaSigner) expiry() int64 { return expiryAfter(s.now(), mediaURLTTL) }
+
+// expiryAfter is now + ttl rounded up to the next full hour, as a Unix time.
+func expiryAfter(now time.Time, ttl time.Duration) int64 {
+	t := now.Add(ttl)
 	exp := t.Truncate(time.Hour)
 	if exp.Before(t) {
 		exp = exp.Add(time.Hour)
 	}
 	return exp.Unix()
+}
+
+// parseSigned reads the exp and sig query values of a signed URL: a
+// canonical positive decimal and a hex SHA-256 MAC.
+func parseSigned(exp, sig string) (int64, []byte, bool) {
+	expUnix, err := strconv.ParseInt(exp, 10, 64)
+	if err != nil || expUnix <= 0 || strconv.FormatInt(expUnix, 10) != exp {
+		return 0, nil, false
+	}
+	mac, err := hex.DecodeString(sig)
+	if err != nil || len(mac) != sha256.Size {
+		return 0, nil, false
+	}
+	return expUnix, mac, true
 }
 
 func (s *MediaSigner) mac(id int64, variant string, exp int64) []byte {

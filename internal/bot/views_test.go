@@ -217,11 +217,12 @@ func TestStartHelpStats(t *testing.T) {
 	e := newTestEnv(t)
 	e.handle(commandUpdate(alice, "start"))
 	start := e.api.lastSent(t)
-	if !strings.Contains(start.Text, "Привет, Дима") || !slices.Equal(webAppURLs(start.ReplyMarkup), []string{testWebApp}) {
+	if !strings.Contains(start.Text, "Привет, Дима") || !strings.Contains(start.Text, "/plans") || !slices.Equal(webAppURLs(start.ReplyMarkup), []string{testWebApp}) {
 		t.Errorf("/start %q %v", start.Text, webAppURLs(start.ReplyMarkup))
 	}
 	e.handle(commandUpdate(alice, "help"))
-	if !strings.Contains(e.api.lastSent(t).Text, "Как пользоваться") {
+	help := e.api.lastSent(t).Text
+	if !strings.Contains(help, "Как пользоваться") || !strings.Contains(help, "/plans — ближайшие планы") {
 		t.Error("/help")
 	}
 	e.handle(commandUpdate(alice, "stats"))

@@ -189,6 +189,29 @@ All savings of a wish use one currency: the price currency when there is a price
 
 The shopping list is a plain shared checklist. The server does not search any store and never sends the list anywhere.
 
+### Moment («Планы»)
+
+```json
+{ "id": 12, "title": "Ужин у родителей", "why": "Юбилей мамы",
+  "date": "2026-10-18", "end_date": null, "time": "19:00", "end_time": "22:00",
+  "tz": "Europe/Amsterdam", "repeat": "none", "remind": 1440,
+  "for_user": null, "wish_id": null, "author": { "id": 111, "name": "Дима" },
+  "ics_url": "/cal/moment/12.ics?exp=1792036800&sig=…",
+  "created_at": "…", "updated_at": "…" }
+```
+
+Time is **civil**: `date` is a calendar day (`YYYY-MM-DD`, years 1900–2100), `time` and `end_time` are wall-clock `HH:MM` in `tz` (an IANA zone; the app sends the device's zone when it creates a moment and keeps it on edits). A dinner at 19:00 stays at 19:00 across a DST change, and a day is the same day on both phones. Every key is always present.
+
+- **All-day** moments have `time: null`. Only they may span several days: `end_date` is the last day, inclusive, at most 364 days after `date` (365 days in all, so the occurrences of a yearly moment never overlap). An `end_date` equal to `date` is stored as `null`.
+- **Timed** moments may have an `end_time` later on the same day. Without it they last an hour (in calendar exports).
+- **`repeat`** is `"none"` or `"yearly"`. A yearly moment on 29 February falls on the 28th in common years.
+- **`remind`** is `null`, `0`, `60`, `1440` or `10080` minutes. For a timed moment it counts back from the start. For an all-day one it counts back from 09:00 of its first day, so the values mean «в тот же день», «накануне» and «за неделю», all at 09:00; `60` is a 400 there. The bot sends each reminder to **both** partners once, also across restarts. A reminder whose time passed while the bot was down still goes out within a grace period of min(max(advance, 15 min), 6 h). A reminder ahead of a timed moment never goes out once it has started; the one at the start itself may be up to 15 minutes late. Changing the time sends a reminder for the new one; changing only the end, the repeat rule or the text never repeats a reminder that went out.
+- **`for_user`** is whom the moment is for (a whitelisted user id); `null` means both.
+- **`wish_id`** links a wish («Поездка» → its piggy bank). Deleting the wish sets it to `null`.
+- **`ics_url`** is a signed link to this moment as an `.ics` file, valid for at least 12 hours (signed like media URLs). The app opens it with `Telegram.WebApp.openLink`, and Safari hands it to Calendar.
+
+Either partner may change or delete any moment. The partner hears of a new moment after a short pause (not at all if it is deleted meanwhile), of a move to another day or time once the edits settle, and of a cancellation.
+
 ### Quantity
 
 An ingredient line (`ingredients[]`) and a shopping item (`quantity`) carry the same four fields:
@@ -254,8 +277,20 @@ Removed in iteration 3 together with the store integration: `GET /api/stores`, `
 | `PATCH /api/shopping/{id}` | `{"name"?, "amount"?, "unit"?, "checked"?}` | `200` ShoppingItem |
 | `DELETE /api/shopping/{id}` | — | `204` |
 | `POST /api/shopping/clear-checked` | — | `200 {"removed":3}` |
+| `GET /api/moments` | — | `200 {"moments":[Moment…]}`: by `date`, all-day first, then by `time` and id |
+| `POST /api/moments` | [MomentInput](#momentinput) | `201` Moment |
+| `GET /api/moments/{id}` | — | `200` Moment |
+| `PATCH /api/moments/{id}` | partial MomentInput. `null` clears `end_date`, `time` (the moment becomes all-day and loses its `end_time`), `end_time`, `remind`, `for_user` and `wish_id`; `null` on the other fields is a 400 on that field. The combined result is validated. | `200` Moment |
+| `DELETE /api/moments/{id}` | — | `204` |
+| `GET /api/calendar/feed` | — | `200 {"feed":CalendarFeed}`, or `{"feed":null}` while the caller's subscription is off |
+| `POST /api/calendar/feed` | — | `200 {"feed":CalendarFeed}`. Turns the subscription on; an active one keeps its address. |
+| `POST /api/calendar/feed/reset` | — | `200 {"feed":CalendarFeed}` with a new address; the old one stops working at once |
+| `DELETE /api/calendar/feed` | — | `204`. Turning it on again issues a new address. |
 | `GET /api/stats` | — | `200` [Stats](#stats) |
 | `GET /media/{imageId}/{thumb\|full}?exp=&sig=` | — | `200 image/jpeg`. The signature is required; a bad or expired one returns `403`. |
+| `GET /cal/feed/{token}.ics` | — | `200 text/calendar`: the shared calendar for a subscription. See [Calendar feed](#calendar-feed-apple-calendar). |
+| `GET /cal/connect/{token}` | — | `200 text/html`: the page with the `webcal://` button |
+| `GET /cal/moment/{id}.ics?exp=&sig=` | — | `200 text/calendar`: one moment (the `ics_url` of a Moment) |
 | `GET /healthz` | — | `200 ok`, no auth |
 
 ### WishInput
@@ -337,6 +372,25 @@ behind switches and sends `null` when a switch is off.
 
 On `503` the client offers the text field; a model that fails or times out is not an error (the rules' result is kept, with a warning).
 
+### MomentInput
+
+```json
+{ "title": "Ужин у родителей", "why": "Юбилей мамы", "date": "2026-10-18",
+  "end_date": null, "time": "19:00", "end_time": null, "tz": "Europe/Amsterdam",
+  "repeat": "none", "remind": 1440, "for_user": null, "wish_id": null }
+```
+
+`title`, `date` and `tz` are required. An absent `repeat` means `"none"`, and the absent nullable fields are `null`. Unknown keys are a 400. Validation errors name the JSON key: `title`, `why` (at most `limits.moment_why_max` characters), `date`, `end_date`, `time`, `end_time`, `tz` (`"Local"` and anything that is not an IANA name are refused), `repeat`, `remind`, `for_user` (must be whitelisted) or `wish_id` (must exist). More than `limits.moments_max` moments is `422 limit`.
+
+### CalendarFeed
+
+```json
+{ "feed_path": "/cal/feed/q3J…43 characters….ics", "connect_path": "/cal/connect/q3J…",
+  "created_at": "…", "last_used_at": "…" }
+```
+
+The caller's own subscription. The paths contain the secret token; the app builds absolute URLs from its own origin. `last_used_at` is when a calendar app last fetched the feed (written at most every 5 minutes), `null` before the first time.
+
 ### Me
 
 ```json
@@ -352,7 +406,8 @@ On `503` the client offers the text field; a model that fails or times out is no
               "images_per_recipe": 10, "ingredients_per_recipe": 50,
               "courses_per_recipe": 8, "shopping_items_max": 300,
               "item_name_max": 80, "rating_comment_max": 280,
-              "saving_note_max": 140, "dish_weight_max_g": 20000, "servings_max": 50 },
+              "saving_note_max": 140, "dish_weight_max_g": 20000, "servings_max": 50,
+              "moment_title_max": 120, "moment_why_max": 500, "moments_max": 2000 },
   "units": ["г", "кг", "мл", "л", "шт", "ст. л.", "ч. л.", "стакан", "щепотка", "зубчик", "пучок", "упаковка", "по вкусу"],
   "unit_forms": {
     "ч. л.":  { "one": "чайная ложка", "few": "чайные ложки", "many": "чайных ложек", "fraction": "чайной ложки" },
@@ -416,9 +471,25 @@ URL stays valid for at least 12 hours. Because of the rounding, repeated list lo
 return identical URLs, so the browser cache keeps working. Responses carry
 `Cache-Control: private, max-age=…` up to `exp`, plus `X-Content-Type-Options: nosniff`.
 
+## Calendar feed (Apple Calendar)
+
+Calendar apps and Safari cannot send `initData`, so the public `/cal/` addresses carry their own credential. Like `/media`, they sit outside the `/api` pipeline.
+
+- **Feed token.** It is `base64url(HMAC_SHA256(key = HMAC_SHA256("dreamer/calendar-feed/v1", BOT_TOKEN), msg = "{userId}/{generation}/{issued_ms}"))`: 43 characters and 256 bits. It is derived, never stored, so the app can show the address again at any time. Each person has their own. A reset, or turning the feed off and on, bumps the generation and the issue time, so an old address never works again, not even after the database is created anew. Restoring a backup restores the addresses of that time; reset the link afterwards if an old one leaked. Rotating `BOT_TOKEN` changes every address.
+- **Lookup.** The token's shape is checked first. It is then compared in constant time with the token of every active feed, and the owner must still be whitelisted.
+- **`GET /cal/feed/{token}.ics`** returns every yearly moment, every moment that has not ended yet and the one-off moments that ended within the last year. Headers: `Content-Type: text/calendar; charset=utf-8`, `Content-Disposition: inline; filename="plans.ics"`, `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`, plus the global security headers (`X-Robots-Tag: noindex`).
+- **`GET /cal/connect/{token}`** is a static HTML page (no scripts) with a `webcal://` link to the feed, the https address to copy and the steps for iPhone and Mac. Telegram's `openLink` opens only http(s), so the Mini App opens this page instead of a `webcal://` URL.
+- **`GET /cal/moment/{id}.ics?exp=&sig=`** is one moment, signed with `HMAC_SHA256("dreamer/moment-ics/v1", BOT_TOKEN)` over `"{id}/{exp}"`, with the same expiry rule as media URLs.
+- **Failures look the same.** A malformed, unknown or revoked token, a non-whitelisted owner, a bad or expired signature and a deleted moment all get a plain `404` with `Cache-Control: no-store`. Every method other than GET/HEAD is a 404 too.
+- **Rate limits.** Requests that find a feed are charged to its owner's bucket (one fetch per 10 s, burst 20). Requests that find nothing share one bucket (2 rps, burst 30), so guessing addresses gets `429` quickly but never locks the couple out of their own calendar. Both answer `429` with `Retry-After`.
+- **Logs.** The access log, and the panic log on `/cal/`, record the route pattern (`GET /cal/feed/{file}`), never the path, so tokens and signatures never reach them.
+- **Content.** iCalendar (RFC 5545): CRLF line endings, lines folded at 75 octets without splitting a UTF-8 sequence, escaped TEXT, `METHOD:PUBLISH`, `NAME`/`X-WR-CALNAME` «Наши планы», `REFRESH-INTERVAL`/`X-PUBLISHED-TTL` of an hour in the feed. Each moment is one VEVENT with UID `moment-{id}@dreamer-bot`, `SEQUENCE` (bumped on schedule changes), `DTSTAMP`/`LAST-MODIFIED` from `updated_at`, and a DESCRIPTION holding «почему», for whom and the author by **first name only**. All-day moments use `VALUE=DATE` with an exclusive end. One-off timed moments are in UTC; yearly timed ones use `TZID` with a VTIMEZONE generated from the Go tz database. Yearly moments carry `RRULE:FREQ=YEARLY` (`;BYMONTH=2;BYMONTHDAY=-1` for 29 February). There is no VALARM (Apple strips alerts from subscriptions; the bot reminds instead) and no ATTENDEE, ORGANIZER or Telegram ids.
+
 ## Deep links
 
-Bot messages open the app on a specific item with `WEBAPP_URL?wish={id}` or
-`WEBAPP_URL?recipe={id}`, and on the shopping list with `WEBAPP_URL?shopping=1`.
+Bot messages open the app on a specific item with `WEBAPP_URL?wish={id}`,
+`WEBAPP_URL?recipe={id}` or `WEBAPP_URL?moment={id}`, on the shopping list with
+`WEBAPP_URL?shopping=1` and on «Планы» with `WEBAPP_URL?plans=1`. A t.me
+`startapp` parameter works too: `w_{id}`, `r_{id}`, `m_{id}` or `plans`.
 The URL hash is reserved for Telegram's launch parameters, so it is never used
 for routing.

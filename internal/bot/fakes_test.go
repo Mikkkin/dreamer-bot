@@ -2,10 +2,12 @@ package bot
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -293,6 +295,7 @@ type fakeServices struct {
 	images     *fakeImages
 	stats      *fakeStats
 	users      *fakeUsers
+	moments    *fakeMoments
 }
 
 func newFakeServices(now func() time.Time) *fakeServices {
@@ -306,6 +309,7 @@ func newFakeServices(now func() time.Time) *fakeServices {
 		images:     &fakeImages{data: map[domain.ImageID][]byte{}},
 		stats:      &fakeStats{},
 		users:      &fakeUsers{items: map[domain.UserID]domain.User{}},
+		moments:    &fakeMoments{now: now, items: map[domain.MomentID]domain.Moment{}},
 	}
 }
 
@@ -319,6 +323,8 @@ func (f *fakeServices) services() *service.Services {
 		Images:     f.images,
 		Stats:      f.stats,
 		Users:      f.users,
+		Moments:    f.moments,
+		Feeds:      fakeFeeds{},
 	}
 }
 
@@ -917,7 +923,14 @@ func (f *fakeUsers) Get(_ context.Context, id domain.UserID) (domain.User, error
 	return u, nil
 }
 
-func (f *fakeUsers) List(context.Context) ([]domain.User, error) { return nil, errNotImplemented }
+// List returns the users sorted by ID, like the whitelist order.
+func (f *fakeUsers) List(context.Context) ([]domain.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := slices.Collect(maps.Values(f.items))
+	slices.SortFunc(out, func(a, b domain.User) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
 
 func (f *fakeUsers) Partners(context.Context, domain.UserID) ([]domain.User, error) {
 	return nil, errNotImplemented

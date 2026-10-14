@@ -61,7 +61,7 @@ func (s *server) recoverPanics(next http.Handler) http.Handler {
 				panic(p)
 			}
 			s.log.ErrorContext(r.Context(), "panic while serving request",
-				"method", r.Method, "path", r.URL.Path, "panic", fmt.Sprint(p), "stack", string(debug.Stack()))
+				"method", r.Method, "path", loggedPath(r), "panic", fmt.Sprint(p), "stack", string(debug.Stack()))
 			if sw.status != 0 {
 				// The response has started; abort the connection rather than
 				// let the client take a truncated body for a complete one.
@@ -93,13 +93,15 @@ func securityHeaders(next http.Handler) http.Handler {
 }
 
 // cachePolicy is the default Cache-Control for a path. Handlers override it
-// where they know better: media after a valid signature, static 404s.
+// where they know better: media after a valid signature, static 404s, a
+// calendar that was found.
 func cachePolicy(path string) string {
 	switch {
 	case strings.HasPrefix(path, "/assets/"):
 		// Vite puts a content hash into every asset name.
 		return "public, max-age=31536000, immutable"
-	case strings.HasPrefix(path, "/api/"), strings.HasPrefix(path, "/media/"), path == "/healthz":
+	case strings.HasPrefix(path, "/api/"), strings.HasPrefix(path, "/media/"),
+		strings.HasPrefix(path, "/cal/"), path == "/healthz":
 		return "no-store"
 	default:
 		// index.html must be revalidated: Telegram WebViews cache
@@ -163,4 +165,13 @@ func (s *server) accessLog(next http.Handler) http.Handler {
 		next.ServeHTTP(sw, r)
 		completed = true
 	})
+}
+
+// loggedPath is the path a log may carry: on /cal/ the path is a secret
+// (a feed token or a signed link), so only the route pattern is logged.
+func loggedPath(r *http.Request) string {
+	if strings.HasPrefix(r.URL.Path, "/cal/") {
+		return r.Pattern
+	}
+	return r.URL.Path
 }

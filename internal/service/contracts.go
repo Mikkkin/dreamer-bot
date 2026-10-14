@@ -128,6 +128,51 @@ type Shopping interface {
 	ClearChecked(ctx context.Context, actor domain.UserID) (int, error)
 }
 
+// Moments is the shared calendar («Планы»). Like every shared list, either
+// partner may change or delete any moment.
+type Moments interface {
+	// List returns every moment by date, all-day first, then by time and ID.
+	List(ctx context.Context) ([]domain.Moment, error)
+	Get(ctx context.Context, id domain.MomentID) (domain.Moment, error)
+	// Create checks that ForUser is whitelisted and WishID exists (both are
+	// validation errors otherwise) and tells the partners.
+	Create(ctx context.Context, actor domain.UserID, d domain.MomentDraft) (domain.Moment, error)
+	// Update tells the partners when the moment moved to another day or time.
+	Update(ctx context.Context, actor domain.UserID, id domain.MomentID, p domain.MomentPatch) (domain.Moment, error)
+	Delete(ctx context.Context, actor domain.UserID, id domain.MomentID) error
+	// Upcoming lists the next occurrence of every moment that has not ended
+	// and starts before until, soonest first.
+	Upcoming(ctx context.Context, until time.Time) ([]domain.Happening, error)
+	// DueReminders returns the occurrences whose reminder is due now and has
+	// not been sent yet.
+	DueReminders(ctx context.Context) ([]domain.Happening, error)
+	// ClaimReminder marks the reminder of h as sent. It reports false when
+	// it was claimed before or the moment changed its schedule meanwhile;
+	// only the caller that got true sends it, so a reminder goes out at
+	// most once, also across restarts.
+	ClaimReminder(ctx context.Context, h domain.Happening) (bool, error)
+}
+
+// CalendarFeeds manages each person's subscription to the shared calendar.
+// The secret address itself is derived by the adapter (auth.CalendarSigner)
+// from the user and the feed's generation.
+type CalendarFeeds interface {
+	// Get returns the user's feed; ok is false when it is switched off.
+	Get(ctx context.Context, user domain.UserID) (feed domain.CalendarFeed, ok bool, err error)
+	// Enable switches the feed on, keeping the address of an active feed.
+	Enable(ctx context.Context, user domain.UserID) (domain.CalendarFeed, error)
+	// Reset issues a new address (and switches the feed on); the old one
+	// stops working at once.
+	Reset(ctx context.Context, user domain.UserID) (domain.CalendarFeed, error)
+	// Disable switches the feed off; enabling it again issues a new address.
+	Disable(ctx context.Context, user domain.UserID) error
+	// Active returns the feeds that are on, of whitelisted users only.
+	Active(ctx context.Context) ([]domain.CalendarFeed, error)
+	// Used records that a calendar app fetched the user's feed. It writes
+	// at most once every few minutes.
+	Used(ctx context.Context, user domain.UserID) error
+}
+
 // Images serves stored images regardless of whether a wish or a recipe owns them.
 type Images interface {
 	// Open returns the stored bytes of one image variant.
@@ -189,6 +234,16 @@ type Notifier interface {
 	RecipeCooked(ctx context.Context, r Recipients, rec domain.Recipe, cook domain.Cook)
 	RecipeRated(ctx context.Context, r Recipients, rec domain.Recipe, cook domain.Cook, rating domain.Rating)
 	WishSaved(ctx context.Context, r Recipients, w domain.Wish, s domain.Saving)
+	// MomentCreated announces a new moment of the shared calendar.
+	// Implementations wait a little and drop the notice when the moment is
+	// deleted meanwhile (added by mistake).
+	MomentCreated(ctx context.Context, r Recipients, m domain.Moment)
+	// MomentRescheduled fires when a moment moved to another day or time.
+	// Implementations coalesce bursts into one notice and fold it into a
+	// creation that has not been announced yet.
+	MomentRescheduled(ctx context.Context, r Recipients, m domain.Moment)
+	// MomentDeleted announces a cancelled moment; m is how it was.
+	MomentDeleted(ctx context.Context, r Recipients, m domain.Moment)
 }
 
 // ImageVariant selects the stored rendition of an image.

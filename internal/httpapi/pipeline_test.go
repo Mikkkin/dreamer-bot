@@ -270,6 +270,7 @@ func TestNewUsesProductionDefaults(t *testing.T) {
 		Validator: auth.NewInitDataValidator(testToken, 24*time.Hour, func() time.Time { return testNow }),
 		Whitelist: auth.NewWhitelist([]domain.UserID{alice}),
 		Signer:    auth.NewMediaSigner(testToken, nil),
+		Calendar:  auth.NewCalendarSigner(testToken, nil),
 	})
 	header := http.Header{"Authorization": {tma(alice)}}
 	limited := 0

@@ -1,0 +1,2 @@
+# Golden files are compared byte for byte, CRLF included.
+*.ics -text

@@ -124,7 +124,7 @@ func TestMe(t *testing.T) {
 		`"default_currency":"EUR","limits":{"title_max":120,"note_max":2000,"link_max":2048,"images_per_wish":10,` +
 		`"image_max_bytes":1024,"category_name_max":32,"recipe_body_max":10000,"images_per_recipe":10,` +
 		`"ingredients_per_recipe":50,"courses_per_recipe":8,"shopping_items_max":300,"item_name_max":80,` +
-		`"rating_comment_max":280,"saving_note_max":140,"dish_weight_max_g":20000,"servings_max":50},` +
+		`"rating_comment_max":280,"saving_note_max":140,"dish_weight_max_g":20000,"servings_max":50,"moment_title_max":120,"moment_why_max":500,"moments_max":2000},` +
 		`"units":["г","кг","мл","л","шт","ст. л.","ч. л.","стакан","щепотка","зубчик","пучок","упаковка","по вкусу"],` +
 		`"unit_forms":` + mustJSON(t, wantUnitForms) + `}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {

@@ -122,6 +122,7 @@ func runService(ctx context.Context, cfg config.Config, log *slog.Logger) error 
 			Validator:       auth.NewInitDataValidator(cfg.BotToken, cfg.InitDataMaxAge, time.Now),
 			Whitelist:       whitelist,
 			Signer:          auth.NewMediaSigner(cfg.BotToken, time.Now),
+			Calendar:        auth.NewCalendarSigner(cfg.BotToken, time.Now),
 			Static:          webapp.FS(),
 			DefaultCurrency: cfg.DefaultCurrency,
 			MaxImageBytes:   cfg.MaxImageBytes,

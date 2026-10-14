@@ -147,7 +147,7 @@ func TestUpgradeFromV1KeepsEveryRow(t *testing.T) {
 	if after := snapshotV1(t, db); !reflect.DeepEqual(after, before) {
 		t.Fatalf("version-1 data changed by the upgrade:\nbefore %v\nafter  %v", before, after)
 	}
-	assertSchemaV2(t, db)
+	assertLatestSchema(t, db)
 
 	// The old rows read back through the new code, with the new fields empty.
 	w, err := db.GetWish(ctx, 1)
@@ -194,7 +194,7 @@ func TestUpgradeFromV1KeepsEveryRow(t *testing.T) {
 	if after := snapshotV1(t, db); !reflect.DeepEqual(after, before) {
 		t.Fatal("version-1 data changed by a reopen")
 	}
-	assertSchemaV2(t, db)
+	assertLatestSchema(t, db)
 	assertDefaultTags(t, db)
 
 	// The new features work on the old rows.
@@ -226,7 +226,7 @@ func TestUpgradeFromV1KeepsEveryRow(t *testing.T) {
 	}
 }
 
-func assertSchemaV2(t *testing.T, db *DB) {
+func assertLatestSchema(t *testing.T, db *DB) {
 	t.Helper()
 	ctx := context.Background()
 	var versions []int
@@ -242,11 +242,11 @@ func assertSchemaV2(t *testing.T, db *DB) {
 		versions = append(versions, v)
 	}
 	_ = rows.Close()
-	if !slices.Equal(versions, []int{1, 2}) {
-		t.Errorf("schema versions = %v, want [1 2]", versions)
+	if !slices.Equal(versions, []int{1, 2, 3}) {
+		t.Errorf("schema versions = %v, want [1 2 3]", versions)
 	}
 	for _, table := range []string{"recipe_tags", "recipe_courses", "recipe_ingredients", "recipe_cooks",
-		"recipe_ratings", "wish_savings", "shopping_items"} {
+		"recipe_ratings", "wish_savings", "shopping_items", "moments", "calendar_feeds"} {
 		var strict int
 		if err := db.sql.QueryRowContext(ctx, `SELECT strict FROM pragma_table_list WHERE name = ?`, table).Scan(&strict); err != nil {
 			t.Errorf("table %s missing: %v", table, err)
@@ -292,10 +292,10 @@ func assertDefaultTags(t *testing.T, db *DB) {
 	}
 }
 
-// A fresh install gets both migrations and both seeds.
-func TestFreshInstallHasSchemaV2(t *testing.T) {
+// A fresh install gets every migration and both seeds.
+func TestFreshInstallHasLatestSchema(t *testing.T) {
 	db, _ := openTestDB(t)
-	assertSchemaV2(t, db)
+	assertLatestSchema(t, db)
 	assertDefaultTags(t, db)
 }
 

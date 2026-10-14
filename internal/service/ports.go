@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/Mikkkin/dreamer-bot/internal/domain"
 )
@@ -20,6 +21,8 @@ type Repositories interface {
 	RecipeTagRepository
 	CookRepository
 	ShoppingRepository
+	MomentRepository
+	CalendarFeedRepository
 	CategoryRepository
 	ImageRepository
 	UserRepository
@@ -143,6 +146,46 @@ type ShoppingRepository interface {
 	// DeleteCheckedShoppingItems removes every checked item and reports how
 	// many were removed.
 	DeleteCheckedShoppingItems(ctx context.Context) (int, error)
+}
+
+// MomentRepository persists the shared calendar. Every list is ordered by
+// date, all-day moments first, then by time and ID.
+type MomentRepository interface {
+	// InsertMoment stores m, or fails with domain.ErrLimitExceeded when the
+	// calendar already holds limit moments (checked in the same
+	// transaction). InsertMoment and ModifyMoment fail with
+	// domain.ErrConflict when the moment names a wish that no longer exists
+	// (deleted after the use case checked it).
+	InsertMoment(ctx context.Context, m domain.Moment, limit int) (domain.Moment, error)
+	GetMoment(ctx context.Context, id domain.MomentID) (domain.Moment, error)
+	ListMoments(ctx context.Context) ([]domain.Moment, error)
+	// ModifyMoment has the same contract as WishRepository.ModifyWish.
+	ModifyMoment(ctx context.Context, id domain.MomentID, fn func(*domain.Moment) error) (domain.Moment, error)
+	// DeleteMoment removes the moment and returns it as it was.
+	DeleteMoment(ctx context.Context, id domain.MomentID) (domain.Moment, error)
+	// ClaimMomentReminder records that the reminder of the occurrence
+	// starting at occurrence is being sent. It reports false when it was
+	// claimed before or the moment changed its schedule (sequence) since it
+	// was read, so a reminder goes out at most once even across restarts.
+	ClaimMomentReminder(ctx context.Context, id domain.MomentID, sequence int, occurrence time.Time) (bool, error)
+}
+
+// CalendarFeedRepository persists the subscription feeds, one per user.
+type CalendarFeedRepository interface {
+	// GetCalendarFeed returns the user's feed, or domain.ErrNotFound when
+	// the user never had one.
+	GetCalendarFeed(ctx context.Context, user domain.UserID) (domain.CalendarFeed, error)
+	// ModifyCalendarFeed loads the user's feed (a zero feed for the user if
+	// there is none yet), lets fn change it and saves it in one transaction.
+	ModifyCalendarFeed(ctx context.Context, user domain.UserID, fn func(*domain.CalendarFeed) error) (domain.CalendarFeed, error)
+	// DeactivateCalendarFeed switches the user's feed off; a missing feed
+	// is not an error.
+	DeactivateCalendarFeed(ctx context.Context, user domain.UserID) error
+	// ListActiveCalendarFeeds returns every active feed.
+	ListActiveCalendarFeeds(ctx context.Context) ([]domain.CalendarFeed, error)
+	// TouchCalendarFeed sets last_used_at to at when the feed is active and
+	// was last used before staleBefore (or never).
+	TouchCalendarFeed(ctx context.Context, user domain.UserID, at, staleBefore time.Time) error
 }
 
 // CategoryRepository persists categories. Names are unique ignoring case

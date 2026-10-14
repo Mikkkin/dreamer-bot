@@ -156,6 +156,24 @@ func (n *lazyNotifier) WishSaved(ctx context.Context, r service.Recipients, w do
 	}
 }
 
+func (n *lazyNotifier) MomentCreated(ctx context.Context, r service.Recipients, m domain.Moment) {
+	if t := n.get("moment_created"); t != nil {
+		t.MomentCreated(ctx, r, m)
+	}
+}
+
+func (n *lazyNotifier) MomentRescheduled(ctx context.Context, r service.Recipients, m domain.Moment) {
+	if t := n.get("moment_rescheduled"); t != nil {
+		t.MomentRescheduled(ctx, r, m)
+	}
+}
+
+func (n *lazyNotifier) MomentDeleted(ctx context.Context, r service.Recipients, m domain.Moment) {
+	if t := n.get("moment_deleted"); t != nil {
+		t.MomentDeleted(ctx, r, m)
+	}
+}
+
 // keepPolling runs the bot until ctx is done. A polling failure is logged
 // and retried with backoff; it never takes the HTTP server down.
 func keepPolling(ctx context.Context, b *bot.Bot, log *slog.Logger) {

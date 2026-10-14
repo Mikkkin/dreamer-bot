@@ -58,6 +58,7 @@ func newRealStack(t *testing.T) *realStack {
 		Validator:       auth.NewInitDataValidator(testToken, 24*time.Hour, nil),
 		Whitelist:       auth.NewWhitelist([]domain.UserID{alice, bob}),
 		Signer:          auth.NewMediaSigner(testToken, nil),
+		Calendar:        auth.NewCalendarSigner(testToken, nil),
 		DefaultCurrency: "EUR",
 		MaxImageBytes:   5 << 20,
 		Log:             quiet,

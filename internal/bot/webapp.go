@@ -53,6 +53,17 @@ func (w *webApp) shoppingLink() string {
 	return w.deepLink("shopping", 1)
 }
 
+// momentLink deep-links to one moment of the shared calendar
+// (WEBAPP_URL?moment=<id>).
+func (w *webApp) momentLink(id domain.MomentID) string {
+	return w.deepLink("moment", int64(id))
+}
+
+// plansLink opens the shared calendar (WEBAPP_URL?plans=1).
+func (w *webApp) plansLink() string {
+	return w.deepLink("plans", 1)
+}
+
 func (w *webApp) deepLink(key string, id int64) string {
 	base := w.url()
 	if base == "" {

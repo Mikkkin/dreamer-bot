@@ -209,10 +209,11 @@ func (b *Bot) Attach(s *service.Services) {
 	})
 }
 
-// Run configures the bot account (webhook off, commands, menu button) and
-// long-polls until ctx is done. It then waits for in-flight handlers,
-// imports and notifications before returning. Polling errors are retried with backoff
-// by the library and never end Run.
+// Run configures the bot account (webhook off, commands, menu button),
+// sends the reminders of the shared calendar and long-polls until ctx is
+// done. It then waits for in-flight handlers, imports and notifications
+// before returning. Polling errors are retried with backoff by the library
+// and never end Run.
 func (b *Bot) Run(ctx context.Context) error {
 	a := b.app.Load()
 	if a == nil || b.client == nil {
@@ -228,6 +229,7 @@ func (b *Bot) Run(ctx context.Context) error {
 	var janitor sync.WaitGroup
 	janitor.Go(func() { a.drafts.janitor(ctx, janitorEvery) })
 	janitor.Go(func() { sweepEvery(ctx, janitorEvery, a.captions.sweep) })
+	janitor.Go(func() { b.notifier.remindLoop(ctx, reminderEvery) })
 	b.log.Info("bot: polling started")
 	b.client.Start(ctx)
 	janitor.Wait()

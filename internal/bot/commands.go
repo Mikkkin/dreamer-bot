@@ -18,6 +18,7 @@ const (
 	cmdCook    = "cook"
 	cmdShop    = "shop"
 	cmdStats   = "stats"
+	cmdPlans   = "plans"
 	cmdCancel  = "cancel"
 )
 
@@ -32,6 +33,7 @@ func botCommands(setupMode bool) []models.BotCommand {
 		{Command: cmdRecipes, Description: "Что приготовить: все рецепты"},
 		{Command: cmdCook, Description: "Случайный рецепт на сегодня"},
 		{Command: cmdShop, Description: "Список покупок"},
+		{Command: cmdPlans, Description: "Ближайшие планы"},
 		{Command: cmdStats, Description: "Статистика"},
 		{Command: cmdHelp, Description: "Как пользоваться"},
 		{Command: cmdCancel, Description: "Отменить ввод или черновик"},
@@ -91,6 +93,8 @@ func (a *app) onCommand(ctx context.Context, m *models.Message, cmd string) {
 		a.sendRandomRecipe(ctx, chatID, 0)
 	case cmdShop:
 		a.sendShopping(ctx, chatID)
+	case cmdPlans:
+		a.sendPlans(ctx, chatID)
 	case cmdStats:
 		a.cmdStats(ctx, chatID)
 	case cmdCancel:
@@ -112,7 +116,7 @@ func (a *app) cmdStart(ctx context.Context, m *models.Message) {
 	h.Text("Рецепт из Instagram — просто пришлите ссылку на пост или рилс 📥").NL().NL()
 	h.Text("/list — желания · /recipes — рецепты").NL()
 	h.Text("/cook — что приготовить · /shop — покупки").NL()
-	h.Text("/stats — статистика").NL()
+	h.Text("/plans — планы · /stats — статистика").NL()
 	h.Text("/help — подробнее")
 	if _, err := sendHTML(ctx, a.api, m.Chat.ID, h.String(), openKeyboard("Открыть ✨", a.web.url())); err != nil {
 		a.log.Warn("bot: send welcome failed", "err", err)
@@ -135,6 +139,7 @@ func (a *app) cmdHelp(ctx context.Context, chatID int64) {
 	h.Text("/recipes — все рецепты").NL()
 	h.Text("/cook — случайный рецепт на сегодня").NL()
 	h.Text("/shop — список покупок").NL()
+	h.Text("/plans — ближайшие планы").NL()
 	h.Text("/stats — статистика").NL()
 	h.Text("/cancel — отменить ввод или черновик").NL().NL()
 	h.Text("Всё остальное — в приложении ✨")

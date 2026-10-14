@@ -192,9 +192,10 @@ type statsJSON struct {
 // presenter renders domain objects for one request. Author names are
 // resolved from a single Users.List call per request.
 type presenter struct {
-	signer *auth.MediaSigner
-	names  map[domain.UserID]string
-	food   *nutrition.Table
+	signer   *auth.MediaSigner
+	calendar *auth.CalendarSigner
+	names    map[domain.UserID]string
+	food     *nutrition.Table
 }
 
 func (s *server) presenter(ctx context.Context) (presenter, error) {
@@ -206,7 +207,7 @@ func (s *server) presenter(ctx context.Context) (presenter, error) {
 	for _, u := range users {
 		names[u.ID] = u.DisplayName()
 	}
-	return presenter{signer: s.signer, names: names, food: s.food}, nil
+	return presenter{signer: s.signer, calendar: s.calendar, names: names, food: s.food}, nil
 }
 
 func (p presenter) author(id domain.UserID) personJSON {

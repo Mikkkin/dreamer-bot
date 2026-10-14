@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -54,6 +55,8 @@ type notifier struct {
 	creating map[domain.RecipeID]int            // RecipeCreated notices not delivered yet
 	updates  map[updateKey]*pendingUpdate       // edit bursts waiting for quiet
 	imports  map[domain.RecipeID]*pendingImport // imported recipes in their review window
+	plans    map[domain.MomentID]*pendingPlan   // MomentCreated notices not delivered yet
+	moves    map[moveKey]*pendingMove           // reschedule bursts waiting for quiet
 }
 
 // updateKey identifies one burst of edits: a recipe changed by one person
@@ -88,6 +91,8 @@ func newNotifier(api messenger, web *webApp, log *slog.Logger) *notifier {
 		creating:    make(map[domain.RecipeID]int),
 		updates:     make(map[updateKey]*pendingUpdate),
 		imports:     make(map[domain.RecipeID]*pendingImport),
+		plans:       make(map[domain.MomentID]*pendingPlan),
+		moves:       make(map[moveKey]*pendingMove),
 	}
 }
 
@@ -229,21 +234,31 @@ func (n *notifier) announceUpdate(ctx context.Context, key updateKey, p *pending
 // awaitQuiet waits until the burst has seen no edit for the quiet period
 // (or the notifier shuts down), then removes it from the pending set and
 // returns its latest state. Later edits start a new burst.
-func (n *notifier) awaitQuiet(key updateKey, p *pendingUpdate) (service.Recipients, domain.Recipe) {
+func (n *notifier) awaitQuiet(key updateKey, p *pendingUpdate) (r service.Recipients, rec domain.Recipe) {
+	n.waitQuiet(&p.due, p.bump, func() {
+		delete(n.updates, key)
+		r, rec = p.r, p.rec
+	})
+	return r, rec
+}
+
+// waitQuiet sleeps until *due (moved by later edits under n.mu, which then
+// send on bump) has passed or the notifier shuts down. It calls done under
+// n.mu, so an edit either lands before it or starts a new burst.
+func (n *notifier) waitQuiet(due *time.Time, bump <-chan struct{}, done func()) {
 	for {
 		n.mu.Lock()
-		wait := p.due.Sub(n.now())
+		wait := due.Sub(n.now())
 		if wait <= 0 || n.closed {
-			delete(n.updates, key)
-			r, rec := p.r, p.rec
+			done()
 			n.mu.Unlock()
-			return r, rec
+			return
 		}
 		n.mu.Unlock()
 		t := time.NewTimer(wait)
 		select {
 		case <-t.C:
-		case <-p.bump:
+		case <-bump:
 		case <-n.quit:
 		}
 		t.Stop()
@@ -283,6 +298,183 @@ func (n *notifier) WishSaved(ctx context.Context, r service.Recipients, w domain
 		}
 		n.deliver(ctx, r.To, notice{text: renderWishSaved(r.Actor.DisplayName(), w, s, maxMessageLen)})
 	})
+}
+
+// pendingPlan is a MomentCreated notice in its delay; guarded by
+// notifier.mu. The author's reschedules meanwhile update m, so the notice
+// shows the latest date even when the moment cannot be reloaded.
+type pendingPlan struct {
+	m      domain.Moment
+	author domain.UserID
+	to     []domain.User
+}
+
+// moveKey identifies one burst of reschedules: a moment moved by one person.
+type moveKey struct {
+	moment domain.MomentID
+	actor  domain.UserID
+}
+
+// pendingMove is the latest state of a reschedule burst; guarded by
+// notifier.mu.
+type pendingMove struct {
+	r    service.Recipients
+	m    domain.Moment
+	due  time.Time
+	bump chan struct{}
+}
+
+// MomentCreated announces a new moment after a short delay with its latest
+// date. A moment deleted in the meantime was added by mistake: nobody
+// hears of it.
+func (n *notifier) MomentCreated(ctx context.Context, r service.Recipients, m domain.Moment) {
+	p := &pendingPlan{m: m, author: r.Actor.ID, to: r.To}
+	n.mu.Lock()
+	n.plans[m.ID] = p
+	n.mu.Unlock()
+	spawned := n.spawn(ctx, func(ctx context.Context) {
+		n.pause()
+		ctx, cancel := context.WithTimeout(ctx, n.timeout)
+		defer cancel()
+		// Taking the notice out before the reload means a move from now on
+		// starts its own burst instead of folding into a notice that is
+		// already being built with the old date.
+		if !n.planDone(m.ID, p) {
+			return
+		}
+		m, ok := n.reloadMoment(ctx, p.m)
+		if !ok {
+			return
+		}
+		n.deliver(ctx, r.To, notice{
+			text: renderMomentCreated(r.Actor.DisplayName(), m, n.now(), maxMessageLen),
+			kb:   openKeyboard("Открыть", n.web.momentLink(m.ID)),
+		})
+	})
+	if !spawned {
+		n.planDone(m.ID, p)
+	}
+}
+
+// planDone removes the pending creation notice p and reports whether it was
+// still pending, i.e. MomentDeleted has not cancelled it.
+func (n *notifier) planDone(id domain.MomentID, p *pendingPlan) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.plans[id] != p {
+		return false
+	}
+	delete(n.plans, id)
+	return true
+}
+
+// isPlanPending reports whether actor's creation notice of the moment is
+// still waiting, so their move is told there.
+func (n *notifier) isPlanPending(id domain.MomentID, actor domain.UserID) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	p := n.plans[id]
+	return p != nil && p.author == actor
+}
+
+// MomentRescheduled coalesces moves: the partner hears where the moment
+// went once it has stayed put for the quiet period. A move while the
+// creation notice is pending is folded into that notice, and a moment
+// deleted in the meantime is not announced.
+func (n *notifier) MomentRescheduled(ctx context.Context, r service.Recipients, m domain.Moment) {
+	key := moveKey{moment: m.ID, actor: r.Actor.ID}
+	n.mu.Lock()
+	// Only the author's own moves fold into their pending creation notice;
+	// a move by the partner is news for the author and goes out on its own.
+	if p := n.plans[m.ID]; p != nil && p.author == r.Actor.ID {
+		p.m = m
+		n.mu.Unlock()
+		n.log.Debug("bot: moment reschedule folded into its creation notice", "moment_id", m.ID)
+		return
+	}
+	due := n.now().Add(n.quiet)
+	if p, ok := n.moves[key]; ok {
+		p.r, p.m, p.due = r, m, due
+		n.mu.Unlock()
+		wake(p.bump)
+		return
+	}
+	p := &pendingMove{r: r, m: m, due: due, bump: make(chan struct{}, 1)}
+	n.moves[key] = p
+	n.mu.Unlock()
+	if !n.spawn(ctx, func(ctx context.Context) { n.announceMove(ctx, key, p) }) {
+		n.mu.Lock()
+		delete(n.moves, key)
+		n.mu.Unlock()
+	}
+}
+
+func (n *notifier) announceMove(ctx context.Context, key moveKey, p *pendingMove) {
+	var r service.Recipients
+	var m domain.Moment
+	n.waitQuiet(&p.due, p.bump, func() {
+		delete(n.moves, key)
+		r, m = p.r, p.m
+	})
+	ctx, cancel := context.WithTimeout(ctx, n.timeout)
+	defer cancel()
+	if n.isPlanPending(m.ID, r.Actor.ID) {
+		return
+	}
+	m, ok := n.reloadMoment(ctx, m)
+	if !ok {
+		return
+	}
+	n.deliver(ctx, r.To, notice{
+		text: renderMomentRescheduled(r.Actor.DisplayName(), m, n.now(), maxMessageLen),
+		kb:   openKeyboard("Открыть", n.web.momentLink(m.ID)),
+	})
+}
+
+// MomentDeleted announces a cancelled moment right away. When its creation
+// notice is still pending, that notice is dropped and only those who knew
+// of the moment hear of the cancellation: nobody, when the author deletes
+// it, or the author, when the partner does.
+func (n *notifier) MomentDeleted(ctx context.Context, r service.Recipients, m domain.Moment) {
+	n.mu.Lock()
+	p := n.plans[m.ID]
+	delete(n.plans, m.ID)
+	n.mu.Unlock()
+	to := r.To
+	if p != nil {
+		to = slices.DeleteFunc(slices.Clone(to), func(u domain.User) bool {
+			return slices.ContainsFunc(p.to, func(v domain.User) bool { return v.ID == u.ID })
+		})
+		n.log.Debug("bot: moment deleted before its creation notice", "moment_id", m.ID)
+	}
+	if len(to) == 0 {
+		return
+	}
+	n.spawn(ctx, func(ctx context.Context) {
+		ctx, cancel := context.WithTimeout(ctx, n.timeout)
+		defer cancel()
+		n.deliver(ctx, to, notice{
+			text: renderMomentDeleted(r.Actor.DisplayName(), m, maxMessageLen),
+			kb:   openKeyboard("Планы", n.web.plansLink()),
+		})
+	})
+}
+
+func (n *notifier) reloadMoment(ctx context.Context, m domain.Moment) (domain.Moment, bool) {
+	s := n.svc.Load()
+	if s == nil {
+		return m, true
+	}
+	fresh, err := s.Moments.Get(ctx, m.ID)
+	switch {
+	case err == nil:
+		return fresh, true
+	case errors.Is(err, domain.ErrNotFound):
+		n.log.Debug("bot: moment deleted before notification", "moment_id", m.ID)
+		return m, false
+	}
+	n.log.Warn("bot: reload moment for notification failed", "moment_id", m.ID, "err", err)
+	return m, true
 }
 
 // starsBy returns the stars user gave the cooking, 0 when none.

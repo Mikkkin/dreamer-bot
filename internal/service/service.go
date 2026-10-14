@@ -30,6 +30,8 @@ type Services struct {
 	Recipes    Recipes
 	RecipeTags RecipeTags
 	Shopping   Shopping
+	Moments    Moments
+	Feeds      CalendarFeeds
 	Categories Categories
 	Images     Images
 	Stats      Stats
@@ -76,6 +78,8 @@ func New(d Deps) (*Services, error) {
 		Recipes:    recipeService{c},
 		RecipeTags: recipeTagService{c},
 		Shopping:   shoppingService{c},
+		Moments:    momentService{c},
+		Feeds:      feedService{c},
 		Categories: categoryService{c},
 		Images:     imageService{c},
 		Stats:      statsService{c},

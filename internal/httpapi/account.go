@@ -29,6 +29,9 @@ type limitsJSON struct {
 	SavingNoteMax        int   `json:"saving_note_max"`
 	DishWeightMaxG       int   `json:"dish_weight_max_g"`
 	ServingsMax          int   `json:"servings_max"`
+	MomentTitleMax       int   `json:"moment_title_max"`
+	MomentWhyMax         int   `json:"moment_why_max"`
+	MomentsMax           int   `json:"moments_max"`
 }
 
 type meJSON struct {
@@ -91,6 +94,9 @@ func (s *server) me(w http.ResponseWriter, r *http.Request, u auth.WebAppUser) e
 			SavingNoteMax:        domain.MaxSavingNoteLen,
 			DishWeightMaxG:       domain.MaxDishWeightGrams,
 			ServingsMax:          domain.MaxServings,
+			MomentTitleMax:       domain.MaxTitleLen,
+			MomentWhyMax:         domain.MaxMomentWhyLen,
+			MomentsMax:           domain.MaxMoments,
 		},
 		Units:     units(),
 		UnitForms: unitForms(),

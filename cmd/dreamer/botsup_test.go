@@ -95,6 +95,18 @@ func (r *recordingNotifier) WishSaved(context.Context, service.Recipients, domai
 	r.kinds = append(r.kinds, "wish_saved")
 }
 
+func (r *recordingNotifier) MomentCreated(context.Context, service.Recipients, domain.Moment) {
+	r.kinds = append(r.kinds, "moment_created")
+}
+
+func (r *recordingNotifier) MomentRescheduled(context.Context, service.Recipients, domain.Moment) {
+	r.kinds = append(r.kinds, "moment_rescheduled")
+}
+
+func (r *recordingNotifier) MomentDeleted(context.Context, service.Recipients, domain.Moment) {
+	r.kinds = append(r.kinds, "moment_deleted")
+}
+
 func TestLazyNotifierDropsUntilSetThenForwards(t *testing.T) {
 	var logs bytes.Buffer
 	n := &lazyNotifier{log: slog.New(slog.NewTextHandler(&logs, nil))}
@@ -109,9 +121,12 @@ func TestLazyNotifierDropsUntilSetThenForwards(t *testing.T) {
 		n.RecipeCooked(ctx, r, domain.Recipe{}, domain.Cook{})
 		n.RecipeRated(ctx, r, domain.Recipe{}, domain.Cook{}, domain.Rating{})
 		n.WishSaved(ctx, r, domain.Wish{}, domain.Saving{})
+		n.MomentCreated(ctx, r, domain.Moment{})
+		n.MomentRescheduled(ctx, r, domain.Moment{})
+		n.MomentDeleted(ctx, r, domain.Moment{})
 	}
 	all() // dropped before the bot exists; must not panic
-	for _, kind := range []string{"recipe_imported", "recipe_updated", "recipe_cooked", "recipe_rated", "wish_saved"} {
+	for _, kind := range []string{"recipe_imported", "recipe_updated", "recipe_cooked", "recipe_rated", "wish_saved", "moment_created", "moment_rescheduled", "moment_deleted"} {
 		if !strings.Contains(logs.String(), "kind="+kind) {
 			t.Errorf("dropped %s notice must be logged: %s", kind, logs.String())
 		}
@@ -120,7 +135,7 @@ func TestLazyNotifierDropsUntilSetThenForwards(t *testing.T) {
 	rec := &recordingNotifier{}
 	n.set(rec)
 	all()
-	want := []string{"wish_created", "wish_fulfilled", "recipe_created", "recipe_imported", "recipe_updated", "recipe_cooked", "recipe_rated", "wish_saved"}
+	want := []string{"wish_created", "wish_fulfilled", "recipe_created", "recipe_imported", "recipe_updated", "recipe_cooked", "recipe_rated", "wish_saved", "moment_created", "moment_rescheduled", "moment_deleted"}
 	if !slices.Equal(rec.kinds, want) {
 		t.Fatalf("forwarded %v, want %v", rec.kinds, want)
 	}

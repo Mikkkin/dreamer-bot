@@ -57,6 +57,7 @@ type event struct {
 	cook   domain.Cook
 	rating domain.Rating
 	saving domain.Saving
+	moment domain.Moment
 	ctx    context.Context
 }
 
@@ -105,6 +106,18 @@ func (n *recordingNotifier) RecipeRated(ctx context.Context, r service.Recipient
 
 func (n *recordingNotifier) WishSaved(ctx context.Context, r service.Recipients, w domain.Wish, s domain.Saving) {
 	n.record(event{kind: "wish_saved", r: r, wish: w, saving: s, ctx: ctx})
+}
+
+func (n *recordingNotifier) MomentCreated(ctx context.Context, r service.Recipients, m domain.Moment) {
+	n.record(event{kind: "moment_created", r: r, moment: m, ctx: ctx})
+}
+
+func (n *recordingNotifier) MomentRescheduled(ctx context.Context, r service.Recipients, m domain.Moment) {
+	n.record(event{kind: "moment_rescheduled", r: r, moment: m, ctx: ctx})
+}
+
+func (n *recordingNotifier) MomentDeleted(ctx context.Context, r service.Recipients, m domain.Moment) {
+	n.record(event{kind: "moment_deleted", r: r, moment: m, ctx: ctx})
 }
 
 // kinds lists the kinds of the recorded events in order.

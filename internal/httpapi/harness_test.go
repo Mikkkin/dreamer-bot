@@ -63,6 +63,7 @@ func newHarness(t *testing.T, opts ...option) *harness {
 		Validator: auth.NewInitDataValidator(testToken, 24*time.Hour, clk.now),
 		Whitelist: auth.NewWhitelist([]domain.UserID{alice, bob}),
 		Signer:    auth.NewMediaSigner(testToken, clk.now),
+		Calendar:  auth.NewCalendarSigner(testToken, clk.now),
 		Static: fstest.MapFS{
 			"index.html":           {Data: []byte("<!doctype html><title>app</title>")},
 			"assets/app-abc123.js": {Data: []byte("console.log(1)")},
@@ -77,6 +78,8 @@ func newHarness(t *testing.T, opts ...option) *harness {
 	tu.apiRate = rateLimit{every: rate.Inf}
 	tu.uploadRate = rateLimit{every: rate.Inf}
 	tu.externalRate = rateLimit{every: rate.Inf}
+	tu.calRate = rateLimit{every: rate.Inf}
+	tu.feedRate = rateLimit{every: rate.Inf}
 	tu.now = clk.now
 	for _, opt := range opts {
 		opt(&o, &tu)

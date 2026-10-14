@@ -3,13 +3,14 @@
 # Multi-arch image (linux/amd64, linux/arm64). Both build stages run on the
 # build host's native platform: the Mini App bundle is architecture-neutral
 # and Go cross-compiles, so no QEMU emulation is needed.
-
-ARG BUN_IMAGE=oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f
-ARG GO_IMAGE=golang:1.27.1-alpine@sha256:8a5910f31396cd4d89662f56c68b3ae31d374308270a1c3bd96672ee5ed43414
-ARG RUNTIME_IMAGE=gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3
+#
+# Base images are written out literally (tag@index-digest) in the FROM lines,
+# not through ARGs: Dependabot only parses literal image references, so this
+# is what keeps them updated. Keep the golang tag in step with the toolchain
+# line in go.mod (CI's setup-go and govulncheck use that one).
 
 # ---- Mini App (React + Vite) ------------------------------------------------
-FROM --platform=$BUILDPLATFORM ${BUN_IMAGE} AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.2-alpine@sha256:d888c0ae6c86d7866ff10c5aafdd9077b36aee6455b33dd270fb93c0dd5cef6f AS web
 WORKDIR /web
 COPY web/package.json web/bun.lock ./
 RUN bun install --frozen-lockfile
@@ -17,7 +18,7 @@ COPY web/ ./
 RUN bun run build
 
 # ---- Go binary --------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.2-alpine@sha256:f92b6ef800e499660581efdabdf25d9d817a9d124eaf900924f0504e7e27e12d AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath
 COPY go.mod go.sum ./
@@ -34,7 +35,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
  && mkdir -p /out/data
 
 # ---- Runtime: no shell, no package manager, non-root ------------------------
-FROM ${RUNTIME_IMAGE}
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3
 LABEL org.opencontainers.image.title="dreamer-bot" \
       org.opencontainers.image.description="Private Telegram wishlist and recipes bot with a Mini App" \
       org.opencontainers.image.source="https://github.com/Mikkkin/dreamer-bot"

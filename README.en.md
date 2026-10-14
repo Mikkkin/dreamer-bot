@@ -2,7 +2,7 @@
 
 <p align="center"><img src="docs/banner-en.webp" alt="Мечты — a Telegram bot and Mini App for two: wishes and a piggy bank, Instagram recipes with macros, a shared shopping list"></p>
 
-**A private Telegram bot and Mini App for two people:** a shared wish list with savings, recipes with Instagram import and calorie/macro (КБЖУ) estimates, and a shared shopping list. Only the Telegram accounts you whitelist can use it — everyone else gets no reply at all.
+**A private Telegram bot and Mini App for two people:** a shared wish list with savings, a shared calendar of plans with reminders and an Apple Calendar subscription, recipes with Instagram import and calorie/macro (КБЖУ) estimates, and a shared shopping list. Only the Telegram accounts you whitelist can use it — everyone else gets no reply at all.
 
 [![CI](https://github.com/Mikkkin/dreamer-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Mikkkin/dreamer-bot/actions/workflows/ci.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
@@ -23,7 +23,10 @@
 - 🥄 **Units that read right** — «½ чайной ложки», «2 столовые ложки»; type `1/2`, `1 1/2`, `0,5` or «полторы».
 - 🛒 **Shared shopping list** — a recipe's ingredients in one tap; the same product adds up: 200 мл + 0,5 л = 700 мл.
 - ⭐ **Cooking history** — «Приготовили», both partners' ratings, and «Что приготовить?» for a random pick.
-- 🔔 **Partner notifications** about new wishes, recipes, savings and dreams that came true.
+- 🗓 **A shared calendar («Планы»)** — what, when and why: every moment carries its «why», shows whom it is for and who added it. Yearly repeats for anniversaries and birthdays, and a link to a wish (a trip → its piggy bank).
+- ⏰ **Reminders for both of you** — the bot messages both partners in Telegram at the start, an hour, a day or a week before. In Apple and Google Calendar only whoever set an alert gets it.
+- 📲 **Apple Calendar** — a subscription to the shared calendar that keeps itself up to date on iPhone, Mac and Apple Watch, plus a one-off «add to Calendar» for any moment.
+- 🔔 **Partner notifications** about new wishes, plans and their reschedules, recipes, savings and dreams that came true.
 
 ## Install in 3 commands
 
@@ -101,6 +104,7 @@ Most things happen in the Mini App: the **✨ Мечты** button in the bot cha
 | `/list` | Wishes by status |
 | `/recipes` · `/cook` | All recipes · a random one for today |
 | `/shop` | The shopping list: tick off what you bought |
+| `/plans` | Upcoming plans |
 | `/stats` | Totals per category and currency |
 | `/start` · `/help` · `/cancel` | The app button · help · cancel the current input |
 
@@ -127,6 +131,19 @@ A model key helps in two cases:
 The setup script asks for the key. To add or change it later, edit the line `LLM_API_KEY=…` in `/opt/dreamer-bot/.env`, then run `cd /opt/dreamer-bot && docker compose up -d`. The default model is `gemini-3.8-flash`. To check: the output of `docker compose logs bot | grep llm` should contain `(captions and videos)`.
 
 Gemini's free tier is enough for a couple. On it Google may use what you send (captions and videos of public posts) to improve its products; on a paid plan it doesn't, and a reel costs about a cent. Limits: 20 videos a day per person (the count resets at midnight in `TZ` and when the bot restarts), two at a time, and a burst of 5 imports, then one every 20 seconds. Sending the same post again returns the recipe you already have.
+
+</details>
+
+<details>
+<summary><b>Apple Calendar and reminders</b></summary>
+
+**Subscription.** «Планы» → the calendar icon at the top → «Подключить» → «Открыть в Календаре». Safari opens a page with a «Подписаться в Календаре» button. Choose the **iCloud** account so the calendar also shows up on the Mac and the Watch. By hand: Calendar → Calendars → Add Calendar → Add Subscription Calendar → paste the address from the app. The subscription is read-only, so plans are changed in the app. Calendar apps usually refresh within an hour, less often in Low Power Mode.
+
+**A single moment.** A moment's screen has «В Календарь Apple»: it adds a one-off copy that does not update.
+
+**Reminders** come from the bot, to both of you at once. A timed moment is reminded of at the start, an hour, a day or a week before; an all-day one at 09:00 on the day, the day before or a week before (in the time zone of whoever added it). If the bot was down, a reminder still goes out within a short window (15 minutes to 6 hours) and never later. A reminder that was sent is never sent again, also after a restart. Apple Calendar strips alerts from subscriptions by default, so rely on the bot.
+
+**The address depends on the server's host.** With the `quick` profile (a temporary trycloudflare address) it changes on every restart, so a subscription needs a permanent domain. Rotating the bot token changes every subscription address.
 
 </details>
 
@@ -227,6 +244,7 @@ Each variable is documented in [`.env.example`](.env.example).
 - **Mini App login** uses Telegram's signed launch data: HMAC-SHA256 checked in constant time, an age limit, rejection of duplicated parameters, and the whitelist. No cookies, no sessions.
 - **Secrets.** The bot token is the only root secret (plus the optional model key). The login and image-link keys are derived from it. Neither ever reaches the logs.
 - **Images** are checked by content (JPEG, PNG, WebP), re-encoded without EXIF or GPS, and served only through signed, expiring links.
+- **Calendar subscription.** Each person has their own secret address: a 256-bit HMAC derived from the bot token, never stored in the database. «Новая ссылка» in the app revokes the old one at once, and every failure (unknown, revoked or malformed address) gets the same 404. `/cal/…` addresses never reach the logs, requests are rate limited, and the calendar carries only titles, «why» and first names.
 - **Outbound calls** go only to Telegram, Instagram and its CDN (the post address is rebuilt from the link; redirects to other hosts are refused) and, with a key, to the model provider. The key travels in a header only. A post's caption is untrusted data for the model, and its answer is validated like user input.
 - **Web and container.** A strict CSP, rate limits, long polling instead of a webhook; a distroless image without a shell, a non-root user, a read-only filesystem, all capabilities dropped.
 - **Server** after `setup-vds.sh`: key-only SSH without root, UFW (SSH, 80, 443), fail2ban, automatic security updates.

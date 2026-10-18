@@ -121,7 +121,7 @@ services:
   duckdns:
     <<: *hardening
     profiles: [duckdns]
-    image: curlimages/curl:8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
+    image: curlimages/curl:8.23.0@sha256:a134550be58ab783810e613ae96fd253c38f7bdd16d9bf9be350700c7a29ac06
     # Keeps a free <name>.duckdns.org domain pointed at this machine's public IP
     # (DuckDNS detects the IP itself). Use together with the caddy profile.
     # The token only ever goes to duckdns.org over HTTPS and is never printed.
